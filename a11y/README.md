@@ -1,9 +1,24 @@
 # Accessibility scan
 
-`scan.mjs` checks every page of KahDuke against WCAG 2.2 A and AA with
-axe-core. The [Accessibility workflow](../.github/workflows/accessibility.yml)
-runs it on every pull request and every push to `main`. On `main`, the results
-go into one open GitHub issue labelled `accessibility`.
+The [Accessibility workflow](../.github/workflows/accessibility.yml) checks
+every page of KahDuke against WCAG 2.2 A and AA with axe-core, on every pull
+request and every push to `main`. On `main`, the results go into one open
+GitHub issue labelled `accessibility`.
+
+The scanner itself is a reusable action,
+[hcientist/django-a11y-gh-action](https://github.com/hcientist/django-a11y-gh-action).
+This folder holds what's specific to KahDuke:
+
+| File | |
+| --- | --- |
+| `config.json` | Where the crawls start, the sign-in form, which routes aren't scanned and why, and which pages answer with an error on purpose. |
+| `signed-out-setup.mjs` | Remixes the demo kwiz without signing in, so the crawl also scans the private edit link. |
+| `signed-in-setup.mjs` | Remixes the demo kwiz as the test account, so the editor and owner-only pages get crawled. |
+| `game.mjs` | Plays a whole game: one host and two players. |
+| `demo.mjs` | Opens and remixes the demo kwiz, for the three files above. |
+| `app_info.py` | Prints the demo kwiz's ID, which the modules above get as `app.demo_kwiz`. |
+
+The action's README documents the config keys and what modules receive.
 
 ## How it runs on GitHub
 
@@ -29,13 +44,15 @@ enough.
 typing the commands yourself:
 
 1. Check out the repo, and install Python (with `uv`) and the app.
-2. Set up a brand-new database: `migrate`, `seed_demo` for the demo kwiz, and
-   `createsuperuser` for a test account to sign in with.
-3. Run `app_info.py`, which writes the list of the app's routes and the demo
-   kwiz's ID to `a11y/app.json`.
-4. Start the app with Daphne, the way production does.
-5. Install Node, Playwright and Chromium, and run `node scan.mjs`.
-6. Save the report, and on `main`, file or update the GitHub issue.
+2. Hand over to the action, which sets up a brand-new database (`migrate`,
+   `createsuperuser` for a test account, then `seed_demo` and `collectstatic`
+   from the workflow's `setup`).
+3. The action lists the app's routes, and runs `app_info.py` for the demo
+   kwiz's ID.
+4. It starts the app with Daphne, the way production does.
+5. It installs Node, Playwright and Chromium, and runs the scan with
+   `config.json`.
+6. It saves the report, and on `main`, files or updates the GitHub issue.
 
 Each run starts from nothing, so it never sees your laptop's database or
 settings. If the scan passes on your machine but fails here, that difference
@@ -55,17 +72,17 @@ is usually why.
   `accessibility` lists everything still failing. It closes itself once a
   complete scan finds nothing.
 
-**Keeping it up to date.** The scanner's versions are pinned in
-`a11y/package.json` and `a11y/package-lock.json`, so every run uses the same
-tools. Another file, `.github/dependabot.yml`, has GitHub open a pull request
-each week when there are newer versions of those packages or of the actions
-the workflow uses. A newer axe-core can add rules, so merging one of those
-pull requests may add new violations to the issue.
+**Keeping it up to date.** The scanner's versions are pinned in the
+action's repo, which has its own Dependabot config. The workflow uses the
+action's `main` branch, so a scanner update there reaches KahDuke's next run.
+A newer axe-core can add rules, so an update may add new violations to the
+issue. Here, `.github/dependabot.yml` keeps the workflow's other actions up
+to date.
 
 ## What it covers
 
 - **Signed out:** a crawl that follows every same-origin link, starting from
-  the start paths in `scan.mjs`. It also checks the 404 page, and the private
+  the start paths in `config.json`. It also checks the 404 page, and the private
   edit link that a kwiz made without signing in shows.
 - **Signed in:** the same crawl as a test account, after it remixes the demo
   kwiz so the owner-only pages show up.
@@ -80,11 +97,11 @@ problems" section of the run summary says what went wrong:
 
 | Problem | What to do |
 | --- | --- |
-| `route not scanned: …` | You added a page the scan doesn't reach. Link to it from a page that is scanned, add it to a crawl's start paths, or add it to [`EXCLUDE`](./exclude.json) with a reason. |
-| `EXCLUDE entry "…" matches no route` | A route was renamed or removed. Update or delete the entry. |
-| `game step "…"` or `signed-in setup` | A control the flow uses has gone. Check that the `data-testid` attributes are still there (see below). |
-| `HTTP 4xx/5xx` | A linked page is broken. If it returns that status on purpose, add it to `ERROR_STATUS`. |
-| `stopped at A11Y_MAX_PAGES` | The site outgrew the limit. Raise `A11Y_MAX_PAGES`. |
+| `route not scanned: …` | You added a page the scan doesn't reach. Link to it from a page that is scanned, add it to a crawl's start paths, or add it to `exclude` in [`config.json`](./config.json) with a reason. |
+| `exclude entry "…" matches no route` | A route was renamed or removed. Update or delete the entry. |
+| `flow game.mjs: step "…"`, `signed out setup` or `signed in` | A control the flow uses has gone. Check that the `data-testid` attributes are still there (see below). |
+| `HTTP 4xx/5xx` | A linked page is broken. If it returns that status on purpose, add it to `errorStatus` in `config.json`. |
+| `stopped at maxPages` | The site outgrew the limit. Raise `maxPages` in `config.json`. |
 
 ## Keep these in sync
 
@@ -98,7 +115,7 @@ problems" section of the run summary says what went wrong:
     `answer-locked`, `player-result`, `final-results`
 - **Form field names.** It fills in `nickname`, and allauth's `login` and
   `password` fields.
-- **[`exclude.json`](./exclude.json).** Add any new route that changes data on GET,
+- **`exclude` in [`config.json`](./config.json).** Add any new route that changes data on GET,
   signs out, leaves the site, or isn't an HTML page, with `skip: true`. The
   crawler is signed in as a superuser and follows every link it finds.
 - **The demo kwiz.** `app_info.py` finds it by the title that
@@ -108,14 +125,19 @@ problems" section of the run summary says what went wrong:
 ## Running it locally
 
 Start the app with a database that has been migrated and seeded, plus an
-account to sign in with. Then:
+account to sign in with. Then, from the repo root, with the action cloned
+next to it:
 
 ```sh
-uv run python a11y/app_info.py > a11y/app.json   # against the same database
-cd a11y
-npm ci && npx playwright install chromium
-BASE_URL=http://127.0.0.1:8000 A11Y_USER=… A11Y_PASSWORD=… node scan.mjs
+A=../django-a11y-gh-action
+(cd $A && npm ci && npx playwright install chromium)
+A11Y_ROUTES_OUT=/tmp/routes.json .venv/bin/python manage.py shell -c "$(cat $A/routes.py)"
+.venv/bin/python a11y/app_info.py > /tmp/app-info.json   # against the same database
+A11Y_ROUTES=/tmp/routes.json A11Y_APP_INFO=/tmp/app-info.json A11Y_CONFIG=a11y/config.json \
+  A11Y_USER=… A11Y_PASSWORD=… node $A/scan.mjs
 ```
+
+It writes `a11y-report.md` and `a11y-results.json` to the current directory.
 
 Run the server with `DEBUG=False` and `collectstatic`, as CI does, and restart
 it after you change templates, because templates are cached.
