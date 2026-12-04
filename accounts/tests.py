@@ -165,7 +165,9 @@ class SocialLoginTests(TestCase):
         location, response = self.sign_in("google")
         self.assertEqual(location.netloc, "accounts.google.com")
         # Signing in asks for a name and email, never Drive.
-        self.assertEqual(parse_qs(location.query)["scope"], ["profile email"])
+        self.assertEqual(
+            set(parse_qs(location.query)["scope"][0].split()), {"profile", "email"}
+        )
         self.assertRedirects(
             response, reverse("kwizzes:dashboard"), fetch_redirect_response=False
         )
