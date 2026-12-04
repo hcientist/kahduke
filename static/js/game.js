@@ -452,7 +452,7 @@
           board.length
             ? h("ol", { class: "leaderboard" },
               board.map((p) => h("li", {},
-                h("span", { class: "lb-name" }, `${p.rank}. ${p.nickname}`),
+                h("span", { class: "lb-name" }, p.nickname),
                 state.scored ? h("span", { class: "lb-score" }, p.score.toLocaleString()) : null)))
             : h("p", {}, "No one has finished yet."))),
     );
@@ -481,7 +481,7 @@
         h("p", { class: "stage-title" }, `Kwestion ${k.number} of ${k.total}`),
         state.scored ? h("p", { class: "stage-code" }, `${state.me.score.toLocaleString()} points`) : null),
       clock.wrap,
-      ...prompt(k),
+      ...prompt(k).filter(Boolean),
       h("div", { class: "tiles player-tiles" },
         k.choices.map((c, i) => h("button", {
           class: `tile tile-${i % 4}`,
