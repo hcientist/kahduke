@@ -5,9 +5,11 @@ outside world are faked, at requests.Session.request.
 """
 
 import json
+import time
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
+import jwt
 import requests
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth import get_user_model
@@ -27,6 +29,10 @@ PROVIDERS = {
     "github": {
         "APPS": [{"client_id": APP["CLIENT_ID"], "secret": APP["CLIENT_SECRET"]}],
         "SCOPE": ["read:user", "user:email"],
+    },
+    "google": {
+        "APPS": [{"client_id": "google-client", "secret": "google-secret"}],
+        "SCOPE": ["profile", "email"],
     },
     "canvasproxy": {
         "BASE_URL": PROXY,
@@ -73,6 +79,32 @@ class FakeServers:
             return fake_response(200, {"id": 99, "login": "ada", "name": "Ada L."})
         if host == "api.github.com" and path == "/user/emails":
             return fake_response(*self.github_emails)
+        if host == "oauth2.googleapis.com" and path == "/token":
+            assert kwargs["data"]["client_secret"] == "google-secret"
+            now = int(time.time())
+            id_token = jwt.encode(
+                {
+                    "iss": "https://accounts.google.com",
+                    "aud": "google-client",
+                    "iat": now,
+                    "exp": now + 3600,
+                    "sub": "g-777",
+                    "email": "grace@gmail.com",
+                    "email_verified": True,
+                    "name": "Grace Hopper",
+                },
+                "unsigned-in-this-test",
+                algorithm="HS256",
+            )
+            return fake_response(
+                200,
+                {
+                    "access_token": "google-access",
+                    "expires_in": 3599,
+                    "token_type": "Bearer",
+                    "id_token": id_token,
+                },
+            )
         if url.startswith(PROXY):
             if path == "/oauth2/token":
                 assert kwargs["data"]["client_secret"] == "proxy-secret"
@@ -127,6 +159,21 @@ class SocialLoginTests(TestCase):
         response = self.client.get(reverse("account_login"))
         self.assertContains(response, "GitHub")
         self.assertContains(response, "Canvas")
+        self.assertContains(response, "Google")
+
+    def test_google_sign_in_creates_an_account(self):
+        location, response = self.sign_in("google")
+        self.assertEqual(location.netloc, "accounts.google.com")
+        # Signing in asks for a name and email, never Drive.
+        self.assertEqual(parse_qs(location.query)["scope"], ["profile email"])
+        self.assertRedirects(
+            response, reverse("kwizzes:dashboard"), fetch_redirect_response=False
+        )
+        user = User.objects.get()
+        self.assertEqual(
+            (user.email, user.display_name), ("grace@gmail.com", "Grace Hopper")
+        )
+        self.assertEqual(SocialAccount.objects.get().uid, "g-777")
 
     @override_settings(SOCIALACCOUNT_PROVIDERS={})
     def test_unconfigured_providers_are_hidden(self):

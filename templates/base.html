@@ -23,6 +23,7 @@
       {% if user.is_authenticated %}
         <a href="{% url 'kwizzes:bank' %}">Kwestion bank</a>
         <a href="{% url 'repos:list' %}">GitHub</a>
+        {% if google_drive_enabled %}<a href="{% url 'drive:home' %}">Google Drive</a>{% endif %}
         <form method="post" action="{% url 'account_logout' %}" class="inline">
           {% csrf_token %}
           <button type="submit" class="link">Sign out {{ user }}</button>
