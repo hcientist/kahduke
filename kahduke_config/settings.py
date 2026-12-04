@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount",
     "allauth.socialaccount.providers.github",
     "accounts.canvasproxy",
+    "solid",
     "accounts",
     "kwizzes",
     "games",
@@ -208,6 +209,21 @@ if env("CANVAS_PROXY_CLIENT_ID", default=""):
                 "secret": env("CANVAS_PROXY_CLIENT_SECRET", default=""),
             }
         ],
+    }
+
+# Solid: sign in with any Solid-OIDC provider, and keep kwiz copies in the
+# pod. Providers fetch KahDuke's Client ID Document; CLIENT_REGISTRATION
+# "auto" uses it on https and dynamic registration elsewhere.
+SOLID = {
+    "ENABLED": env.bool("SOLID_ENABLED", default=True),
+    "DEFAULT_PROVIDER": env("SOLID_DEFAULT_PROVIDER", default="pod.mhciael.com"),
+    "CLIENT_REGISTRATION": env("SOLID_CLIENT_REGISTRATION", default="auto"),
+}
+if SOLID["ENABLED"]:
+    # allauth lists a provider only when it has an app; Solid needs no
+    # secret, so this one is a placeholder.
+    SOCIALACCOUNT_PROVIDERS["solid"] = {
+        "APPS": [{"client_id": "solid-oidc", "secret": ""}]
     }
 
 

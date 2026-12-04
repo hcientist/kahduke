@@ -23,6 +23,7 @@
       {% if user.is_authenticated %}
         <a href="{% url 'kwizzes:bank' %}">Kwestion bank</a>
         <a href="{% url 'repos:list' %}">GitHub</a>
+        <a href="{% url 'pod:home' %}">Solid pod</a>
         <form method="post" action="{% url 'account_logout' %}" class="inline">
           {% csrf_token %}
           <button type="submit" class="link">Sign out {{ user }}</button>

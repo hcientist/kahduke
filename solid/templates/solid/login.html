@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in with Solid · KahDuke{% endblock %}
+{% block main_class %}page narrow{% endblock %}
+
+{% block content %}
+<h1>{% if process == "connect" %}Connect your Solid pod{% else %}Sign in with Solid{% endif %}</h1>
+<p class="lede">KahDuke will send you to your pod provider to sign in. It asks to keep access to your pod so it can save kwizzes there, as Markdown files in a <code>kahduke/</code> folder.</p>
+<form method="post" class="stack">
+  {% csrf_token %}
+  <input type="hidden" name="process" value="{{ process }}">
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  {{ form.as_div }}
+  <button type="submit" class="button primary">Continue to my pod provider</button>
+</form>
+<p class="hint">No pod yet? Any Solid provider works. <a href="https://solidproject.org/users/get-a-pod" target="_blank" rel="noopener">Get a pod</a>.</p>
+{% endblock %}
