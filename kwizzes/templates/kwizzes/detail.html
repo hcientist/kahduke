@@ -17,6 +17,11 @@
       {% csrf_token %}
       <button type="submit" class="button primary" data-testid="host-game">Host a game</button>
     </form>
+    <form method="post" action="{% url 'games:start' kwiz.pk %}" class="inline">
+      {% csrf_token %}
+      <input type="hidden" name="mode" value="challenge">
+      <button type="submit" class="button" data-testid="start-challenge" title="Players go through it on their own, whenever they're ready, and compete for the high score.">Start a self-paced challenge</button>
+    </form>
     {% endif %}
     {% if can_edit %}
       <a class="button" href="{% url 'kwizzes:edit' kwiz.pk %}">Edit</a>

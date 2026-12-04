@@ -795,3 +795,31 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 .kwiz-row form.inline { margin-left: auto; }
 
 .social-sign-in { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }
+
+/* --- self-paced challenge ---------------------------------------------------- */
+
+.challenge-board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+  padding: 1rem 0;
+}
+@media (max-width: 50rem) { .challenge-board { grid-template-columns: 1fr; } }
+.challenge-join { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; }
+.shortcode.small .digit { width: clamp(2.5rem, 6vw, 5rem); font-size: clamp(2rem, 5vw, 4rem); }
+.challenge-playing { list-style: none; padding: 0; margin: 0; width: 100%; max-width: 24rem; }
+.challenge-playing li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; }
+.challenge-playing progress { flex: 0 0 45%; accent-color: var(--cs-ice); }
+.challenge-scores h2 { margin-top: 0; }
+.challenge-done { text-align: left; max-width: 36rem; }
+.challenge-done h1, .challenge-done > p { text-align: center; }
+.review { padding-left: 1.25rem; }
+.review > li { margin-bottom: 1rem; }
+.review-prompt { font-weight: 700; margin: 0 0 0.25rem; }
+.review ul { list-style: none; padding: 0; margin: 0; }
+.review li li { padding: 0.15rem 0; opacity: 0.8; }
+.review li li.right { opacity: 1; color: var(--cs-ice); font-weight: 700; }
+.review li li.mine { opacity: 1; text-decoration: underline; }
+.review-you, .review-note { font-size: var(--step--1); opacity: 0.85; margin: 0.15rem 0 0; }

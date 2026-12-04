@@ -92,6 +92,10 @@
     if (key !== lastPhaseKey) closeSent = false;
     lastPhaseKey = key;
 
+    if (state.mode === "challenge") {
+      challenge(state);
+      return;
+    }
     const view = {
       host: { lobby: hostLobby, kwestion: hostKwestion, reveal: hostReveal, finished: finished },
       player: { lobby: playerLobby, kwestion: playerKwestion, reveal: playerReveal, finished: finished },
@@ -398,6 +402,125 @@
           `You finished in place ${state.me.rank} with ${state.me.score.toLocaleString()} points.`) : null,
         done),
     );
+  }
+
+  // Self-paced challenge -----------------------------------------------------
+  // Players go through the kwiz alone, in their own shuffled order, with a
+  // timer per kwestion. The host's screen is the high-score board. Answers
+  // are shown to each player only once they've finished.
+
+  let timeoutSentFor = null;
+
+  function challenge(state) {
+    if (role === "host") {
+      if (state.phase === "finished") finished(state);
+      else hostChallenge(state);
+      return;
+    }
+    const me = state.me;
+    if (me.finished) playerChallengeDone(state);
+    else if (!me.started) playerChallengeReady(state);
+    else if (state.kwestion) playerChallengeKwestion(state);
+  }
+
+  function hostChallenge(state) {
+    const digits = [...state.shortcode].map((d) => h("span", { class: "digit" }, d));
+    const board = state.leaderboard || [];
+    show(
+      h("header", { class: "stage-head" },
+        h("p", { class: "stage-title" }, `${state.kwiz_title}: self-paced challenge`),
+        h("button", {
+          class: "button quiet small",
+          onclick: () => { if (confirm("Close this challenge? Nobody else can join, and anyone still playing stops where they are.")) send("end"); },
+          "data-testid": "close-challenge",
+        }, "Close challenge")),
+      h("section", { class: "challenge-board" },
+        h("div", { class: "challenge-join" },
+          h("p", { class: "lobby-how" }, "Finished? Go to ",
+            h("a", { href: root.dataset.joinUrl, target: "_blank" }, bare(root.dataset.joinUrl)), " and enter"),
+          h("p", { class: "shortcode small", "aria-label": `Game code ${state.shortcode}` }, digits),
+          shareLink(root.dataset.shareUrl),
+          h("p", { class: "lobby-count" },
+            `${state.finished_count} finished · ${state.playing.length} playing`
+            + (state.waiting_count ? ` · ${state.waiting_count} getting ready` : "")),
+          state.playing.length ? h("ul", { class: "challenge-playing" },
+            state.playing.map((p) => h("li", {},
+              h("span", {}, p.nickname),
+              h("progress", { max: p.total || 1, value: p.answered, "aria-label": `${p.nickname}: ${p.answered} of ${p.total}` })))) : null),
+        h("div", { class: "challenge-scores" },
+          h("h2", {}, state.scored ? "High scores" : "Finished"),
+          board.length
+            ? h("ol", { class: "leaderboard" },
+              board.map((p) => h("li", {},
+                h("span", { class: "lb-name" }, p.nickname),
+                state.scored ? h("span", { class: "lb-score" }, p.score.toLocaleString()) : null)))
+            : h("p", {}, "No one has finished yet."))),
+    );
+  }
+
+  function playerChallengeReady(state) {
+    const me = state.me;
+    show(h("section", { class: "stage-card", "data-testid": "challenge-ready" },
+      h("h1", {}, `Ready, ${me.nickname}?`),
+      h("p", {}, `${me.total} kwestion${me.total === 1 ? "" : "s"}, each with its own timer. Answer fast for more points. You'll see the right answers at the end.`),
+      h("p", {}, h("button", {
+        class: "button primary big",
+        onclick: (e) => { e.currentTarget.disabled = true; send("begin"); },
+        "data-testid": "begin-challenge",
+      }, "Start"))));
+  }
+
+  function playerChallengeKwestion(state) {
+    const k = state.kwestion;
+    const key = `${k.position}:${k.number}`;
+    const clock = countdown(k, () => {
+      if (timeoutSentFor !== key) { timeoutSentFor = key; send("timeout"); }
+    });
+    show(
+      h("header", { class: "stage-head" },
+        h("p", { class: "stage-title" }, `Kwestion ${k.number} of ${k.total}`),
+        state.scored ? h("p", { class: "stage-code" }, `${state.me.score.toLocaleString()} points`) : null),
+      clock.wrap,
+      ...prompt(k).filter(Boolean),
+      h("div", { class: "tiles player-tiles" },
+        k.choices.map((c, i) => h("button", {
+          class: `tile tile-${i % 4}`,
+          "data-testid": "answer-choice",
+          onclick: (e) => {
+            root.querySelectorAll(".player-tiles button").forEach((b) => { b.disabled = true; });
+            e.currentTarget.classList.add("chosen");
+            send("answer", { choice_id: c.id });
+          },
+        }, shape(i), body(c)))),
+    );
+    clock.start();
+  }
+
+  function playerChallengeDone(state) {
+    const me = state.me;
+    const done = h("p", {}, h("a", { class: "button primary", href: root.dataset.doneUrl }, "Done"));
+    const headline = state.scored ? `${me.score.toLocaleString()} points` : "All done";
+    const where = me.rank
+      ? `Place ${me.rank} of ${me.finished_count} so far. Watch the board!`
+      : state.phase === "finished" ? "The challenge closed before you finished." : "";
+    show(h("section", { class: "stage-card challenge-done", "data-testid": "challenge-done" },
+      h("h1", {}, headline),
+      where ? h("p", {}, where) : null,
+      h("h2", {}, "Your answers"),
+      h("ol", { class: "review" }, me.review.map((r) => {
+        const right = r.reveal_mode === "full";
+        return h("li", {},
+          h("p", { class: "review-prompt" }, r.prompt),
+          h("ul", {}, r.choices.map((c) => {
+            const mine = c.id === r.answered_choice_id;
+            const mark = right ? (c.correctness >= 1 ? "✓ " : c.correctness > 0 ? "½ " : "") : "";
+            return h("li", { class: [mine ? "mine" : "", right && c.correctness > 0 ? "right" : ""].join(" ").trim() || null },
+              mark, c.body, mine ? h("span", { class: "review-you" }, " (your answer)") : null);
+          })),
+          r.answered_choice_id == null ? h("p", { class: "review-note" }, "Time ran out.") : null,
+          right && r.points_awarded ? h("p", { class: "review-note" }, `+${r.points_awarded.toLocaleString()} points`) : null);
+      })),
+      done));
   }
 
   connect();

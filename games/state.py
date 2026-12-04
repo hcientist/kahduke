@@ -13,6 +13,11 @@ screen isn't allowed to show is never sent, so it can't be read off the socket.
 The kwiz's player screen setting works the same way: phones get the prompt
 and the answer text only if the kwiz says so; otherwise players read them off
 the projector and tap a shape.
+
+A self-paced challenge has its own snapshots (challenge_snapshot): the host
+gets a high-score board and everyone's progress; a player gets only their
+own current kwestion, and sees which answers were right only once they've
+finished, so nobody who's done can pass answers on mid-challenge.
 """
 
 from django.db.models import Count
@@ -76,8 +81,113 @@ def _leaderboard(game):
     ]
 
 
+def _challenge_board(game):
+    rows = []
+    for rank, p in enumerate(game.leaderboard(), start=1):
+        rows.append(
+            {"id": p.id, "nickname": p.nickname, "score": p.total_score, "rank": rank}
+        )
+    return rows
+
+
+def _review(player):
+    """Every kwestion this player had, their answer, and (where the
+    kwestion's reveal mode allows) which answers were right."""
+    responses = {r.kwiz_kwestion_id: r for r in player.responses.all()}
+    rows = []
+    for slot in player.challenge_slots():
+        response = responses.get(slot.pk)
+        mode = slot.effective_reveal_mode
+        rows.append(
+            {
+                "prompt": slot.kwestion.prompt,
+                "reveal_mode": mode,
+                "answered_choice_id": response.answer_choice_id if response else None,
+                "points_awarded": response.points_awarded if response else 0,
+                "choices": [
+                    {"id": c.id, "body": c.body}
+                    | (
+                        {"correctness": float(c.correctness)}
+                        if mode == RevealMode.FULL
+                        else {}
+                    )
+                    for c in player.ordered_choices(slot)
+                ],
+            }
+        )
+    return rows
+
+
+def challenge_snapshot(game, player=None):
+    total = len(game.slots())
+    data = {
+        "mode": "challenge",
+        "shortcode": game.shortcode,
+        "kwiz_title": game.kwiz.title,
+        "phase": game.phase,
+        "total": total,
+        "scored": game.kwiz.has_scored_slots,
+        "player_count": game.players.count(),
+    }
+    if player is None:
+        data["leaderboard"] = _challenge_board(game) if data["scored"] else []
+        data["playing"] = [
+            {
+                "id": p.id,
+                "nickname": p.nickname,
+                "answered": p.responses.count(),
+                "total": len(p.order),
+            }
+            for p in game.players.filter(finished_at=None).exclude(started_at=None)
+        ]
+        data["finished_count"] = game.players.exclude(finished_at=None).count()
+        data["waiting_count"] = game.players.filter(started_at=None).count()
+        return data
+
+    player.refresh_from_db()
+    slots = player.challenge_slots()
+    me = {
+        "id": player.id,
+        "nickname": player.nickname,
+        "answered": player.responses.count(),
+        "total": len(slots),
+        "started": player.started_at is not None,
+        "finished": player.finished_at is not None or game.phase == "finished",
+    }
+    if data["scored"]:
+        me["score"] = player.total_score
+    if me["finished"]:
+        me["review"] = _review(player)
+        if data["scored"] and player.finished_at:
+            me["rank"] = (
+                game.leaderboard().filter(total_score__gt=player.total_score).count()
+                + 1
+            )
+            me["finished_count"] = game.leaderboard().count()
+    elif (slot := player.current_challenge_slot()) is not None:
+        remaining = max(slot.time_limit_sec * 1000 - player.ms_since_open(), 0)
+        kwestion = slot.kwestion
+        data["kwestion"] = {
+            "position": slot.pk,
+            "number": player.position + 1,
+            "total": len(slots),
+            "prompt": kwestion.prompt,
+            "media_url": kwestion.media_url,
+            "time_limit_sec": slot.time_limit_sec,
+            "remaining_ms": remaining,
+            "choices": [
+                {"id": c.id, "body": c.body, "media_url": c.media_url}
+                for c in player.ordered_choices(slot)
+            ],
+        }
+    data["me"] = me
+    return data
+
+
 def snapshot(game_id, player=None):
     game = GameSession.objects.select_related("kwiz").get(pk=game_id)
+    if game.is_challenge:
+        return challenge_snapshot(game, player)
     phase = game.phase
     players = game.players.all()
     data = {
