@@ -26,6 +26,8 @@ class GameConsumer(JsonWebsocketConsumer):
 
     Host sends:   {"action": "start" | "close" | "next" | "end"}
     Player sends: {"action": "answer", "choice_id": <id>}
+    In a challenge, players also send "begin" and "timeout", and the host
+    only "end".
     Server sends: the snapshot from games.state, after every change.
     """
 
@@ -50,6 +52,8 @@ class GameConsumer(JsonWebsocketConsumer):
             group_name(self.game_id), self.channel_name
         )
         self.accept()
+        if self.player is not None and game.is_challenge and self.player.catch_up():
+            broadcast_update(self.game_id)
         self.send_snapshot()
 
     def disconnect(self, close_code):
@@ -60,6 +64,11 @@ class GameConsumer(JsonWebsocketConsumer):
 
     def receive_json(self, content, **kwargs):
         action = content.get("action")
+        game = GameSession.objects.get(pk=self.game_id)
+        if game.is_challenge:
+            if self.challenge_action(action, content):
+                broadcast_update(self.game_id)
+            return
         if self.is_host:
             changed = self.host_action(action)
         elif action == "answer":
@@ -83,6 +92,26 @@ class GameConsumer(JsonWebsocketConsumer):
             case _:
                 return False
         return True
+
+    def challenge_action(self, action, content):
+        if self.is_host:
+            game = GameSession.objects.get(pk=self.game_id)
+            if action == "end" and game.phase != "finished":
+                game.end()
+                return True
+            return False
+        player = Player.objects.get(pk=self.player.pk)
+        match action:
+            case "begin":
+                return player.begin()
+            case "answer":
+                choice_id = content.get("choice_id")
+                if not isinstance(choice_id, int):
+                    return False
+                return player.answer_challenge(choice_id) is not None
+            case "timeout":
+                return player.answer_challenge(None) is not None
+        return False
 
     def player_answer(self, choice_id):
         player = Player.objects.get(pk=self.player.pk)

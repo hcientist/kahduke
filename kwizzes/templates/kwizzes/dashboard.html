@@ -30,7 +30,7 @@
     {% else %}
       <span class="kwiz-row-title">{{ game.kwiz }}</span>
     {% endif %}
-    <span class="kwiz-row-meta">Code {{ game.shortcode }}, {{ game.get_status_display|lower }}, {{ game.created_at|date:"M j, g:i a" }}</span>
+    <span class="kwiz-row-meta">{% if game.is_challenge %}Challenge{% else %}Game{% endif %} {{ game.shortcode }}, {% if game.is_challenge and game.status == "in_progress" %}open{% else %}{{ game.get_status_display|lower }}{% endif %}, {{ game.created_at|date:"M j, g:i a" }}</span>
   </li>
   {% endfor %}
 </ul>
