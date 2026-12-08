@@ -12,6 +12,7 @@ dependencies = [
     "django-environ>=0.14.0",
     "django-ninja>=1.7.1",
     "pyjwt[crypto]>=2.10",
+    "rdflib>=7.1",
     "requests>=2.34.2",
     "whitenoise>=6.12.0",
 ]

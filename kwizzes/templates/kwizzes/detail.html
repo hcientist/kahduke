@@ -60,6 +60,19 @@
 </div>
 {% endwith %}{% endif %}
 
+{% if can_edit and kwiz.pod_file %}{% with link=kwiz.pod_file %}
+<div class="note">
+  <p>Kept in your Solid pod as <a href="{{ link.url }}" target="_blank" rel="noopener">{{ link.name }}</a>{% if link.synced_at %}, last synced {{ link.synced_at|date:"M j, H:i" }}{% endif %}. Edits made here stay here until you save them to your pod.</p>
+  {% if link.owner_id == user.pk %}
+  <div class="actions">
+    <form method="post" action="{% url 'pod:pull' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Pull from pod</button></form>
+    <form method="post" action="{% url 'pod:push' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Save to pod</button></form>
+    <form method="post" action="{% url 'pod:unlink' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small quiet">Unlink</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endwith %}{% endif %}
+
 {% if errors and can_edit %}
 <div class="note warn">
   <p>Before this kwiz can be hosted:</p>
