@@ -371,6 +371,27 @@ class SyncTests(GitHubTestCase):
         self.assertIn("kwizzes/graphs-trees.md", self.gh.repos["me/kwizzes"]["files"])
         self.assertEqual(kwiz.repo_file.file_path, "kwizzes/graphs-trees.md")
 
+    def test_kwizlets_commit_new_and_webhook_pull(self):
+        from kwizlets.models import Kwizlet
+        from kwizlets.tests import KWIZLET_MD
+
+        self.connect_app()
+        _, repo = self.link_repo(can_write="on")
+        deck = Kwizlet.objects.create(owner=self.user, title="Cell parts")
+        self.client.post(
+            reverse("repos:push_new", args=[repo.pk]), {"kwiz": f"kwizlet:{deck.pk}"}
+        )
+        files = self.gh.repos["me/kwizzes"]["files"]
+        self.assertIn("kind: kwizlet", files["kwizzes/cell-parts.md"])
+        self.assertIn("Add kwizlet", self.gh.commits[-1][2])
+        link = deck.repo_file
+
+        files["kwizzes/cell-parts.md"] = KWIZLET_MD
+        self.client.post(reverse("repos:pull", args=[link.pk]))
+        self.assertEqual(deck.cards.count(), 4)
+        response = self.client.get(reverse("repos:detail", args=[repo.pk]))
+        self.assertContains(response, deck.get_absolute_url())
+
     def test_failed_commit_leaves_no_link(self):
         self.connect_app()
         _, repo = self.link_repo(can_write="on")

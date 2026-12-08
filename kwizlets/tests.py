@@ -249,3 +249,130 @@ class CopyAndKwizTests(TestCase):
         self.client.post(reverse("kwizlets:delete", args=[kwizlet.pk]))
         self.assertFalse(Kwizlet.objects.exists())
         self.assertFalse(Card.objects.exists())
+
+
+KWIZLET_MD = """---
+kind: kwizlet
+visibility: public
+---
+
+# Cell parts
+
+The bits inside a cell.
+
+- Mitochondria - Makes energy for the cell
+- Ribosome :: Builds proteins - one amino acid at a time
+- Half-life - Time to decay by half
+- Nucleus: Holds the DNA<br>and runs the cell
+"""
+
+
+class MarkdownTests(TestCase):
+    def test_parse(self):
+        from .markdown import is_kwizlet, parse
+
+        self.assertTrue(is_kwizlet(KWIZLET_MD))
+        self.assertFalse(is_kwizlet("# A kwiz\n\n## Q\n- [x] a\n"))
+        data = parse(KWIZLET_MD)
+        self.assertEqual(
+            (data["title"], data["description"], data["visibility"]),
+            ("Cell parts", "The bits inside a cell.", "public"),
+        )
+        self.assertEqual(
+            data["cards"],
+            [
+                ("Mitochondria", "Makes energy for the cell"),
+                ("Ribosome", "Builds proteins - one amino acid at a time"),
+                ("Half-life", "Time to decay by half"),
+                ("Nucleus", "Holds the DNA\nand runs the cell"),
+            ],
+        )
+
+    def test_round_trip_with_awkward_cards(self):
+        from .markdown import parse, render, save
+
+        kwizlet = Kwizlet.objects.create(title="Awkward", description="Two\nlines")
+        awkward = [
+            ("a - b", "c"),
+            ("ratio: 1:2", "half - ish"),
+            ("x :: y", "z"),
+            ("multi\nline", "def\nwith lines"),
+            ("comma, term", "plain"),
+        ]
+        for i, (t, d) in enumerate(awkward):
+            Card.objects.create(kwizlet=kwizlet, position=i, term=t, definition=d)
+        text = render(kwizlet)
+        data = parse(text)
+        self.assertEqual(data["cards"], awkward)
+        self.assertEqual(data["description"], "Two\nlines")
+        copy = save(Kwizlet(), data)
+        self.assertEqual(render(copy), text)
+
+    def test_errors(self):
+        from kwizzes.markdown import MarkdownError
+
+        from .markdown import parse
+
+        with self.assertRaises(MarkdownError) as caught:
+            parse("---\nkind: kwizlet\ncolour: red\n---\n\n- no separator\n")
+        errors = "\n".join(caught.exception.errors)
+        self.assertIn("unknown setting", errors)
+        self.assertIn("needs a separator", errors)
+        self.assertIn("needs a title", errors)
+
+    def test_download(self):
+        kwizlet = make_kwizlet(2, visibility="public")
+        response = self.client.get(
+            reverse("kwizlets:export", args=[kwizlet.pk]) + "?download"
+        )
+        self.assertEqual(
+            response["Content-Disposition"], 'attachment; filename="cells.md"'
+        )
+        self.assertIn("- term 0 - def 0", response.content.decode())
+
+
+class DocumentTests(TestCase):
+    def test_create_picks_the_kind(self):
+        from .documents import create
+
+        user = get_user_model().objects.create_user(
+            username="ada", email="ada@example.com", password="pw"
+        )
+        kwizlet = create(KWIZLET_MD, user)
+        self.assertIsInstance(kwizlet, Kwizlet)
+        self.assertEqual((kwizlet.owner, kwizlet.cards.count()), (user, 4))
+        kwiz = create("# A kwiz\n\n## Q\n- [x] a\n- [ ] b\n", user)
+        self.assertIsInstance(kwiz, Kwiz)
+
+    def test_update_refuses_a_change_of_kind(self):
+        from kwizzes.markdown import MarkdownError
+
+        from .documents import update
+
+        kwizlet = make_kwizlet()
+        with self.assertRaises(MarkdownError):
+            update(kwizlet, "# A kwiz\n\n## Q\n- [x] a\n", None)
+
+    def test_document_field(self):
+        from django import forms
+
+        from .documents import DocumentField
+
+        kwiz = Kwiz.objects.create(title="K")
+        kwizlet = make_kwizlet()
+
+        class Form(forms.Form):
+            kwiz = DocumentField()
+
+        def clean(value):
+            form = Form({"kwiz": value})
+            form.fields["kwiz"].offer(
+                Kwiz.objects.filter(pk=kwiz.pk), Kwizlet.objects.all()
+            )
+            return form.cleaned_data["kwiz"] if form.is_valid() else None
+
+        self.assertEqual(clean(f"kwizlet:{kwizlet.pk}"), kwizlet)
+        self.assertEqual(clean(f"kwiz:{kwiz.pk}"), kwiz)
+        self.assertEqual(clean(str(kwiz.pk)), kwiz)
+        self.assertIsNone(clean("kwiz:999999"))
+        self.assertIsNone(clean("other:1"))

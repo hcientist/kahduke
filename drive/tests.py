@@ -261,6 +261,34 @@ class DriveTests(TestCase):
         self.assertEqual(self.google.files["new1"]["name"], "shes-a-witch.md")
         self.assertEqual(kwiz.drive_file.file_id, "new1")
 
+    def test_kwizlets_import_push_and_save_new(self):
+        from kwizlets.models import Kwizlet
+        from kwizlets.tests import KWIZLET_MD
+
+        self.connect()
+        self.google.files["md1"]["text"] = KWIZLET_MD
+        self.client.post(reverse("drive:import"), {"file_id": "md1"})
+        link = DriveFile.objects.get()
+        kwizlet = link.kwizlet
+        self.assertIsNone(link.kwiz)
+        self.assertEqual((kwizlet.title, kwizlet.cards.count()), ("Cell parts", 4))
+        kwizlet.title = "Cell parts, edited"
+        kwizlet.save()
+        self.client.post(reverse("drive:push", args=[link.pk]))
+        self.assertIn("# Cell parts, edited", self.google.files["md1"]["text"])
+        self.assertIn("kind: kwizlet", self.google.files["md1"]["text"])
+        self.client.post(reverse("drive:pull", args=[link.pk]))
+        self.assertEqual(kwizlet.cards.count(), 4)
+
+        deck = Kwizlet.objects.create(owner=self.user, title="Flags")
+        page = self.client.get(reverse("drive:home"))
+        self.assertContains(page, f'value="kwizlet:{deck.pk}"')
+        self.client.post(reverse("drive:push_new"), {"kwiz": f"kwizlet:{deck.pk}"})
+        self.assertEqual(deck.drive_file.name, "flags.md")
+        self.assertContains(
+            self.client.get(deck.get_absolute_url()), "Kept in Google Drive"
+        )
+
     def test_other_users_links_are_off_limits(self):
         self.connect()
         self.client.post(reverse("drive:import"), {"file_id": "md1"})

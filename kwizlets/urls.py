@@ -10,6 +10,7 @@ urlpatterns = [
     path("edit/<str:token>/", views.edit_by_token, name="edit_by_token"),
     path("<int:pk>/", views.detail, name="detail"),
     path("<int:pk>/edit/", views.edit, name="edit"),
+    path("<int:pk>/markdown/", views.export_markdown, name="export"),
     path("<int:pk>/copy/", views.copy, name="copy"),
     path("<int:pk>/kwiz/", views.to_kwiz, name="to_kwiz"),
     path("<int:pk>/delete/", views.delete, name="delete"),

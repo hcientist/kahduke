@@ -16,27 +16,27 @@ from django.urls import reverse
 from kwizzes.models import AnswerChoice, Kwestion, Kwiz, KwizKwestion, new_token
 
 # A pasted line splits into term and definition at the first tab, else the
-# first " - " (or en/em dash), else the first ":" or ",".
-_SEPARATORS = ["\t", re.compile(r"\s+[-–—]\s+"), ":", ","]
+# first " :: ", else the first " - " (or en/em dash), else the first ":" or ",".
+_SEPARATORS = ["\t", " :: ", re.compile(r"\s+[-–—]\s+"), ":", ","]
+
+
+def split_card(line):
+    """(term, definition) from one line, or None if it has no separator."""
+    line = line.strip()
+    for sep in _SEPARATORS:
+        if isinstance(sep, str):
+            parts = line.split(sep, 1)
+        else:
+            parts = sep.split(line, maxsplit=1)
+        if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+            return parts[0].strip(), parts[1].strip()
+    return None
 
 
 def parse_cards(text):
     """Turn pasted text (one card per line) into (term, definition) pairs.
     Lines with no separator are skipped."""
-    cards = []
-    for line in text.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        for sep in _SEPARATORS:
-            if isinstance(sep, str):
-                parts = line.split(sep, 1)
-            else:
-                parts = sep.split(line, maxsplit=1)
-            if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-                cards.append((parts[0].strip(), parts[1].strip()))
-                break
-    return cards
+    return [card for line in text.splitlines() if (card := split_card(line))]
 
 
 class Kwizlet(models.Model):

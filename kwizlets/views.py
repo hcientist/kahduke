@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -15,6 +15,7 @@ from kwizzes.access import (
     session_tokens,
 )
 
+from . import markdown as kwizlet_markdown
 from .forms import KwizletForm, card_formset
 from .models import Card, Kwizlet, parse_cards
 
@@ -157,6 +158,17 @@ def study(request, pk, mode):
             "cards": kwizlet.as_json(),
         },
     )
+
+
+def export_markdown(request, pk):
+    kwizlet = _viewable(request, pk)
+    response = HttpResponse(
+        kwizlet_markdown.render(kwizlet), content_type="text/markdown; charset=utf-8"
+    )
+    if "download" in request.GET:
+        name = kwizlet_markdown.filename(kwizlet)
+        response["Content-Disposition"] = f'attachment; filename="{name}"'
+    return response
 
 
 @require_POST

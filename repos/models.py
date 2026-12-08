@@ -110,10 +110,22 @@ class Repo(models.Model):
 
 
 class LinkedFile(models.Model):
-    """Which file in a Repo a kwiz came from (or was pushed to)."""
+    """Which file in a Repo a kwiz or kwizlet came from (or was pushed to)."""
 
+    # Exactly one of these is set.
     kwiz = models.OneToOneField(
-        "kwizzes.Kwiz", on_delete=models.CASCADE, related_name="repo_file"
+        "kwizzes.Kwiz",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="repo_file",
+    )
+    kwizlet = models.OneToOneField(
+        "kwizlets.Kwizlet",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="repo_file",
     )
     repo = models.ForeignKey(Repo, on_delete=models.CASCADE, related_name="files")
     file_path = models.CharField(max_length=500)
@@ -126,11 +138,21 @@ class LinkedFile(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["repo", "file_path"], name="one_kwiz_per_repo_file"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kwiz__isnull=False, kwizlet__isnull=True)
+                | models.Q(kwiz__isnull=True, kwizlet__isnull=False),
+                name="repo_file_has_kwiz_or_kwizlet",
+            ),
         ]
 
     def __str__(self):
-        return f"{self.kwiz} ↔ {self.repo.full_name}/{self.file_path}"
+        return f"{self.document} ↔ {self.repo.full_name}/{self.file_path}"
+
+    @property
+    def document(self):
+        """The linked kwiz or kwizlet."""
+        return self.kwiz or self.kwizlet
 
     @property
     def html_url(self):

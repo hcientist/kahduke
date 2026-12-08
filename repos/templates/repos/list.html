@@ -35,7 +35,7 @@
   {% for repo in repos %}
   <li class="kwiz-row">
     <a class="kwiz-row-title" href="{% url 'repos:detail' repo.pk %}">{{ repo }}</a>
-    <span class="kwiz-row-meta">{% if repo.can_write %}Read and write{% else %}Read only{% endif %}, {% if repo.installation %}through the app on {{ repo.installation }}{% else %}public{% endif %}, {{ repo.files.count }} linked kwiz{{ repo.files.count|pluralize:"zes" }}</span>
+    <span class="kwiz-row-meta">{% if repo.can_write %}Read and write{% else %}Read only{% endif %}, {% if repo.installation %}through the app on {{ repo.installation }}{% else %}public{% endif %}, {{ repo.files.count }} linked file{{ repo.files.count|pluralize }}</span>
   </li>
   {% endfor %}
 </ul>

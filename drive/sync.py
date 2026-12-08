@@ -1,10 +1,8 @@
-"""Moving kwizzes between KahDuke and Google Drive."""
+"""Moving kwizzes and kwizlets between KahDuke and Google Drive."""
 
 from django.db import transaction
 
-from kwizzes import markdown
-from kwizzes.editing import save_kwiz
-from kwizzes.models import Kwiz
+from kwizlets import documents
 
 from . import google
 from .models import DriveFile
@@ -25,35 +23,36 @@ def _usable(meta):
 
 @transaction.atomic
 def import_file(account, file_id):
-    """Make a new kwiz from a Drive file and link the two."""
+    """Make a new kwiz or kwizlet from a Drive file and link the two."""
     token = account.token()
     meta = _usable(google.metadata(token, file_id))
-    data = markdown.parse(google.read(token, meta))
-    kwiz = save_kwiz(Kwiz(owner=account.user), data, account.user)
-    link = DriveFile(kwiz=kwiz, owner=account.user, file_id=file_id)
+    document = documents.create(google.read(token, meta), account.user)
+    link = DriveFile(
+        owner=account.user, file_id=file_id, **documents.link_kwargs(document)
+    )
     link.remember(meta)
     link.save()
-    return kwiz
+    return document
 
 
 @transaction.atomic
 def pull(account, link):
-    """Replace the kwiz with the file's current contents."""
+    """Replace the kwiz or kwizlet with the file's current contents."""
     token = account.token()
     meta = _usable(google.metadata(token, link.file_id))
-    data = markdown.match_existing(link.kwiz, markdown.parse(google.read(token, meta)))
-    save_kwiz(link.kwiz, data, account.user)
+    documents.update(link.document, google.read(token, meta), account.user)
     link.remember(meta)
     link.save()
-    return link.kwiz
+    return link.document
 
 
 def push(account, link):
-    """Save the kwiz over its Drive file, unless the file changed since."""
+    """Save the kwiz or kwizlet over its Drive file, unless the file
+    changed since."""
     if not account.can_write:
         raise google.DriveError(
             "KahDuke can only read your Drive. Connect it with “Files you "
-            "pick” to save kwizzes there."
+            "pick” to save files there."
         )
     if link.is_google_doc:
         raise google.DriveError(
@@ -67,23 +66,26 @@ def push(account, link):
             f"“{current['name']}” changed in Drive since KahDuke last synced it. "
             "Pull it first, or save to a new file."
         )
-    link.remember(google.update(token, link.file_id, markdown.render(link.kwiz)))
+    link.remember(google.update(token, link.file_id, documents.render(link.document)))
     link.save()
     return link
 
 
-def push_new(account, kwiz, file_name=""):
-    """Save a kwiz as a new Markdown file in My Drive, and link them."""
+def push_new(account, document, file_name=""):
+    """Save a kwiz or kwizlet as a new Markdown file in My Drive, and link
+    them."""
     if not account.can_write:
         raise google.DriveError(
             "KahDuke can only read your Drive. Connect it with “Files you "
-            "pick” to save kwizzes there."
+            "pick” to save files there."
         )
-    name = file_name.strip().replace("/", "-") or markdown.filename(kwiz)
+    name = file_name.strip().replace("/", "-") or documents.filename(document)
     if not name.lower().endswith(".md"):
         name += ".md"
-    meta = google.create(account.token(), name, markdown.render(kwiz))
-    link = DriveFile(kwiz=kwiz, owner=account.user, file_id=meta["id"])
+    meta = google.create(account.token(), name, documents.render(document))
+    link = DriveFile(
+        owner=account.user, file_id=meta["id"], **documents.link_kwargs(document)
+    )
     link.remember(meta)
     link.save()
     return link

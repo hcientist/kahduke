@@ -1,13 +1,12 @@
-"""Moving kwizzes between KahDuke and a linked GitHub repo."""
+"""Moving kwizzes and kwizlets between KahDuke and a linked GitHub repo."""
 
 import logging
 
 from django.db import transaction
 from django.utils import timezone
 
+from kwizlets import documents
 from kwizzes import markdown
-from kwizzes.editing import save_kwiz
-from kwizzes.models import Kwiz
 
 from . import github
 from .models import Installation, LinkedFile, Repo
@@ -25,39 +24,45 @@ def _read(repo, file_path):
 
 @transaction.atomic
 def import_file(repo, file_path, user):
-    """Make a new kwiz from a repo file and link the two. Returns the kwiz."""
+    """Make a new kwiz or kwizlet from a repo file and link the two.
+    Returns the kwiz or kwizlet."""
     text, sha = _read(repo, file_path)
-    data = markdown.parse(text)
-    kwiz = save_kwiz(Kwiz(owner=user), data, user)
+    document = documents.create(text, user)
     LinkedFile.objects.create(
-        kwiz=kwiz, repo=repo, file_path=file_path, sha=sha, synced_at=timezone.now()
+        repo=repo,
+        file_path=file_path,
+        sha=sha,
+        synced_at=timezone.now(),
+        **documents.link_kwargs(document),
     )
-    return kwiz
+    return document
 
 
 @transaction.atomic
 def pull(link, user):
-    """Replace the kwiz with the file's current contents."""
+    """Replace the kwiz or kwizlet with the file's current contents."""
     text, sha = _read(link.repo, link.file_path)
-    data = markdown.match_existing(link.kwiz, markdown.parse(text))
-    save_kwiz(link.kwiz, data, user)
+    documents.update(link.document, text, user)
     link.sha = sha
     link.synced_at = timezone.now()
     link.save(update_fields=["sha", "synced_at"])
-    return link.kwiz
+    return link.document
 
 
 def push(link):
-    """Commit the kwiz to its file. GitHub rejects it if the file changed."""
+    """Commit the kwiz or kwizlet to its file. GitHub rejects it if the file
+    changed."""
     repo = link.repo
     token = repo.token(write=True)
     verb = "Update" if link.sha else "Add"
+    document = link.document
+    kind = "kwizlet" if documents.is_kwizlet(document) else "kwiz"
     link.sha = github.write_file(
         repo.full_name,
         repo.branch,
         link.file_path,
-        markdown.render(link.kwiz),
-        f"{verb} kwiz “{link.kwiz.title}” from KahDuke",
+        documents.render(document),
+        f"{verb} {kind} “{document.title}” from KahDuke",
         sha=link.sha,
         token=token,
     )
@@ -69,22 +74,24 @@ def push(link):
     return link
 
 
-def push_new(repo, kwiz, file_name=""):
-    """Link a kwiz to a new file in the repo's folder and commit it."""
-    name = file_name.strip().strip("/") or markdown.filename(kwiz)
+def push_new(repo, document, file_name=""):
+    """Link a kwiz or kwizlet to a new file in the repo's folder and commit
+    it."""
+    name = file_name.strip().strip("/") or documents.filename(document)
     if not name.lower().endswith(".md"):
         name += ".md"
     file_path = f"{repo.path}/{name}" if repo.path else name
-    link = LinkedFile(kwiz=kwiz, repo=repo, file_path=file_path)
+    link = LinkedFile(repo=repo, file_path=file_path, **documents.link_kwargs(document))
     push(link)  # saves the link only once GitHub has the file
     return link
 
 
 def on_push(payload):
-    """Webhook: pull every linked kwiz whose file this push added or changed.
+    """Webhook: pull every linked kwiz or kwizlet whose file this push added
+    or changed.
 
-    Returns how many kwizzes were updated. A file that no longer parses is
-    logged and skipped; its kwiz keeps its last good version.
+    Returns how many were updated. A file that no longer parses is logged
+    and skipped; its kwiz or kwizlet keeps its last good version.
     """
     ref = payload.get("ref", "")
     if not ref.startswith("refs/heads/"):
@@ -103,11 +110,11 @@ def on_push(payload):
             installation__installation_id=installation_id,
         ),
         file_path__in=changed,
-    ).select_related("repo__installation", "kwiz__owner")
+    ).select_related("repo__installation", "kwiz__owner", "kwizlet__owner")
     updated = 0
     for link in links:
         try:
-            pull(link, link.kwiz.owner)
+            pull(link, link.document.owner)
         except (github.GitHubError, markdown.MarkdownError) as e:
             log.warning("Webhook pull of %s failed: %s", link, e)
         else:

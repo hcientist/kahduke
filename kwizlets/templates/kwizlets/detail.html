@@ -34,6 +34,7 @@
 
 <div class="actions">
   {% if can_edit %}<a class="button" href="{% url 'kwizlets:edit' kwizlet.pk %}">Edit cards</a>{% endif %}
+  <a class="button quiet" href="{% url 'kwizlets:export' kwizlet.pk %}?download">Download .md</a>
   <form method="post" action="{% url 'kwizlets:copy' kwizlet.pk %}" class="inline">
     {% csrf_token %}
     <button type="submit" class="button quiet">Copy into my own kwizlet</button>
@@ -45,6 +46,17 @@
   </form>
   {% endif %}
 </div>
+
+{% include "_sync_notes.html" with doc=kwizlet %}
+{% if can_edit and user.is_authenticated and kwizlet.owner_id == user.pk %}
+{% if not kwizlet.repo_file or not kwizlet.drive_file or not kwizlet.pod_file %}
+<p class="help">Keep a copy as a Markdown file:
+  {% if not kwizlet.repo_file %}<a href="{% url 'repos:list' %}">on GitHub</a>{% endif %}
+  {% if google_drive_enabled and not kwizlet.drive_file %}<a href="{% url 'drive:home' %}">in Google Drive</a>{% endif %}
+  {% if not kwizlet.pod_file %}<a href="{% url 'pod:home' %}">in your Solid pod</a>{% endif %}
+</p>
+{% endif %}
+{% endif %}
 
 <h2>The cards</h2>
 {% if cards %}

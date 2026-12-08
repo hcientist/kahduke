@@ -1,13 +1,11 @@
-"""Moving kwizzes between KahDuke and a Solid pod."""
+"""Moving kwizzes and kwizlets between KahDuke and a Solid pod."""
 
 from urllib.parse import quote
 
 from django.db import transaction
 from django.utils import timezone
 
-from kwizzes import markdown
-from kwizzes.editing import save_kwiz
-from kwizzes.models import Kwiz
+from kwizlets import documents
 
 from . import oidc
 from .models import PodFile
@@ -27,40 +25,52 @@ def _in_folder(account, url):
 def import_file(account, url):
     _in_folder(account, url)
     text, etag = oidc.read(account.key, account.token(), url)
-    kwiz = save_kwiz(Kwiz(owner=account.user), markdown.parse(text), account.user)
-    return PodFile.objects.create(
-        kwiz=kwiz, owner=account.user, url=url, etag=etag, synced_at=timezone.now()
-    ).kwiz
+    document = documents.create(text, account.user)
+    PodFile.objects.create(
+        owner=account.user,
+        url=url,
+        etag=etag,
+        synced_at=timezone.now(),
+        **documents.link_kwargs(document),
+    )
+    return document
 
 
 @transaction.atomic
 def pull(account, link):
     text, etag = oidc.read(account.key, account.token(), link.url)
-    data = markdown.match_existing(link.kwiz, markdown.parse(text))
-    save_kwiz(link.kwiz, data, account.user)
+    documents.update(link.document, text, account.user)
     link.etag = etag
     link.synced_at = timezone.now()
     link.save(update_fields=["etag", "synced_at"])
-    return link.kwiz
+    return link.document
 
 
 def push(account, link):
     link.etag = oidc.write(
-        account.key, account.token(), link.url, markdown.render(link.kwiz), link.etag
+        account.key,
+        account.token(),
+        link.url,
+        documents.render(link.document),
+        link.etag,
     )
     link.synced_at = timezone.now()
     link.save(update_fields=["etag", "synced_at"])
     return link
 
 
-def push_new(account, kwiz, file_name=""):
-    name = file_name.strip().replace("/", "-") or markdown.filename(kwiz)
+def push_new(account, document, file_name=""):
+    name = file_name.strip().replace("/", "-") or documents.filename(document)
     if not name.lower().endswith(".md"):
         name += ".md"
     url = account.folder + quote(name)
     etag = oidc.write(
-        account.key, account.token(), url, markdown.render(kwiz), create=True
+        account.key, account.token(), url, documents.render(document), create=True
     )
     return PodFile.objects.create(
-        kwiz=kwiz, owner=account.user, url=url, etag=etag, synced_at=timezone.now()
+        owner=account.user,
+        url=url,
+        etag=etag,
+        synced_at=timezone.now(),
+        **documents.link_kwargs(document),
     )
