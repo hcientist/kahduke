@@ -943,3 +943,14 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 .match-tile.matched { opacity: 0; pointer-events: none; }
 @keyframes match-miss { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .match-tile.miss { animation: none; } .match-tile { transition: none; } }
+/* --- Google Drive ------------------------------------------------------------ */
+
+.drive-access {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 1rem 0;
+}
+.drive-access p { margin: 0.5rem 0 0; }
+.note .hint { margin: 0.5rem 0 0; color: var(--ink-muted); font-size: var(--step--1); }
+.note .hint:empty { display: none; }

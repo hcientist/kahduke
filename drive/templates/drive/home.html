@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Google Drive · KahDuke{% endblock %}
+
+{% block content %}
+<h1>Kwizzes from Google Drive</h1>
+<p class="lede">Keep kwizzes as Markdown files (or Google Docs) in your Google Drive. KahDuke imports each one as a kwiz, pulls in later changes, and can save your edits back to Drive.</p>
+
+{% if not account %}
+<section class="note">
+  <h2>Connect Google Drive</h2>
+  <p>Google will ask you to let KahDuke reach your Drive. Choose how much:</p>
+  <div class="drive-access">
+    <div>
+      <a class="button primary" href="{% url 'drive:connect' %}?access=files">Files you pick</a>
+      <p>Read and write only the files you choose in Google's file picker, plus the ones KahDuke creates for you. Everything else in your Drive stays out of reach. Recommended.</p>
+    </div>
+    <div>
+      <a class="button" href="{% url 'drive:connect' %}?access=read">Read only</a>
+      <p>See every Markdown file in your Drive, but change none of them. Google limits this level to approved apps, so it may not work for every account yet.</p>
+    </div>
+  </div>
+  <p class="hint">Signing in with Google doesn't share your Drive. This is a separate step, and you can disconnect at any time.</p>
+</section>
+{% else %}
+<section class="note">
+  <p>
+    Connected as <strong>{{ account.email|default:"your Google account" }}</strong>:
+    {% if account.can_pick_files and account.can_read_all %}KahDuke can read all your Markdown files, and write the ones you pick.
+    {% elif account.can_pick_files %}KahDuke can read and write the files you pick.
+    {% else %}KahDuke can read all your Markdown files, but not change them.{% endif %}
+  </p>
+  <div class="actions">
+    {% if picker %}
+    <button type="button" class="button primary small" id="drive-pick" data-token-url="{% url 'drive:picker_token' %}">Choose from Drive</button>
+    {% endif %}
+    {% if not account.can_pick_files %}
+    <a class="button small" href="{% url 'drive:connect' %}?access=files">Also let KahDuke save files you pick</a>
+    {% endif %}
+    {% if not account.can_read_all %}
+    <a class="button quiet small" href="{% url 'drive:connect' %}?access=read">Let KahDuke see all my Markdown files</a>
+    {% endif %}
+    <form method="post" action="{% url 'drive:disconnect' %}" class="inline"
+          onsubmit="return confirm('Disconnect Google Drive? Your kwizzes and Drive files stay as they are.');">
+      {% csrf_token %}<button type="submit" class="button quiet small">Disconnect</button>
+    </form>
+  </div>
+  <form method="post" action="{% url 'drive:import' %}" id="drive-picked" hidden>{% csrf_token %}</form>
+  <p class="hint" id="drive-pick-status" role="status"></p>
+</section>
+
+{% if error %}
+<div class="note warn"><p>{{ error }}</p></div>
+{% endif %}
+
+<h2>{% if account.can_read_all %}Markdown files in your Drive{% else %}Files KahDuke can open{% endif %}</h2>
+{% if rows %}
+<ul class="kwiz-list">
+  {% for row in rows %}
+  <li class="kwiz-row">
+    <a class="kwiz-row-title" href="{{ row.meta.webViewLink }}" target="_blank" rel="noopener">{{ row.meta.name }}</a>
+    <span class="kwiz-row-meta">
+      {% if row.meta.mimeType == "application/vnd.google-apps.document" %}Google Doc{% else %}Markdown{% endif %}
+      {% if row.link %}, linked to <a href="{{ row.link.kwiz.get_absolute_url }}">{{ row.link.kwiz }}</a>{% if row.changed %}, changed in Drive since {{ row.link.synced_at|date:"M j, H:i" }}{% endif %}{% endif %}
+    </span>
+    {% if row.link %}
+      {% if row.changed %}
+      <form method="post" action="{% url 'drive:pull' row.link.pk %}" class="inline">
+        {% csrf_token %}<button type="submit" class="button small">Pull changes</button>
+      </form>
+      {% endif %}
+    {% else %}
+      <form method="post" action="{% url 'drive:import' %}" class="inline">
+        {% csrf_token %}
+        <input type="hidden" name="file_id" value="{{ row.meta.id }}">
+        <button type="submit" class="button small">Import as a kwiz</button>
+      </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% elif not error %}
+<p class="empty">{% if account.can_read_all %}No <code>.md</code> files in your Drive yet.{% else %}None yet. Use Choose from Drive to pick Markdown files or Google Docs.{% endif %}</p>
+{% endif %}
+
+{% if account.can_write %}
+<h2>Save a kwiz to Drive</h2>
+{% if push_form.fields.kwiz.queryset.exists %}
+<form method="post" action="{% url 'drive:push_new' %}" class="stack narrow-form">
+  {% csrf_token %}
+  {{ push_form.as_div }}
+  <button type="submit" class="button primary">Save to My Drive</button>
+</form>
+{% else %}
+<p class="empty">All your kwizzes are already linked to a file.</p>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if picker %}<script src="{% static 'js/drive-picker.js' %}" defer></script>{% endif %}
+{% endblock %}

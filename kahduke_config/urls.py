@@ -20,6 +20,7 @@ urlpatterns = [
     path("games/", include("games.urls")),
     path("kwizlets/", include("kwizlets.urls")),
     path("repos/", include("repos.urls")),
+    path("drive/", include("drive.urls")),
     path("accounts/", include("allauth.urls")),
     path("api/", api.urls),
     path("admin/", admin.site.urls),

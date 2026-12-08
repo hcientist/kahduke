@@ -55,12 +55,14 @@ INSTALLED_APPS = [
     "allauth.account",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.github",
+    "allauth.socialaccount.providers.google",
     "accounts.canvasproxy",
     "accounts",
     "kwizzes",
     "kwizlets",
     "games",
     "repos",
+    "drive",
 ]
 
 MIDDLEWARE = [
@@ -87,6 +89,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "drive.context_processors.drive",
             ],
         },
     },
@@ -209,6 +212,29 @@ if env("CANVAS_PROXY_CLIENT_ID", default=""):
                 "secret": env("CANVAS_PROXY_CLIENT_SECRET", default=""),
             }
         ],
+    }
+
+# Google: one OAuth client for both signing in and Drive. Signing in asks
+# only for a name and email; Drive access is a separate consent on the
+# KahDuke Drive page (drive/google.py). The file picker also needs a browser
+# API key and the Cloud project number (its "app id").
+GOOGLE_DRIVE = {
+    "CLIENT_ID": env("GOOGLE_CLIENT_ID", default=""),
+    "CLIENT_SECRET": env("GOOGLE_CLIENT_SECRET", default=""),
+    "API_KEY": env("GOOGLE_PICKER_API_KEY", default=""),
+    "APP_ID": env("GOOGLE_PROJECT_NUMBER", default=""),
+}
+
+if GOOGLE_DRIVE["CLIENT_ID"]:
+    SOCIALACCOUNT_PROVIDERS["google"] = {
+        "APPS": [
+            {
+                "client_id": GOOGLE_DRIVE["CLIENT_ID"],
+                "secret": GOOGLE_DRIVE["CLIENT_SECRET"],
+            }
+        ],
+        "SCOPE": ["profile", "email"],
+        "AUTH_PARAMS": {"access_type": "online"},
     }
 
 
