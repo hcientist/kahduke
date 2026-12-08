@@ -222,7 +222,7 @@ class GameViewTests(TestCase):
         response = self.client.get(reverse("games:host", args=[game.shortcode]))
         expected = segno.make(
             f"http://testserver/play/?code={game.shortcode}", error="m"
-        ).svg_inline(scale=1, border=2, dark="#2f005b", light="#ffffff")
+        ).svg_inline(border=2, dark="#2f005b", light="#ffffff", omitsize=True)
         self.assertContains(response, '<template id="join-qr">')
         self.assertContains(response, expected)
 
