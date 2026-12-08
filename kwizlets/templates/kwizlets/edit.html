@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if kwizlet %}Editing {{ kwizlet.title }}{% else %}New kwizlet{% endif %} · KahDuke{% endblock %}
+
+{% block content %}
+<h1>{% if kwizlet %}Edit kwizlet{% else %}New kwizlet{% endif %}</h1>
+{% if not kwizlet and not user.is_authenticated %}
+<p class="note">You're not signed in. This browser will remember the kwizlet, and you'll get a private link to edit it from anywhere. <a href="{% url 'account_login' %}?next={{ request.path }}">Sign in</a> to keep it with your account instead.</p>
+{% endif %}
+
+<form method="post" class="stack kwizlet-form" data-testid="kwizlet-form">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div>{{ form.title.label_tag }} {{ form.title }} {{ form.title.errors }}</div>
+  <div>{{ form.description.label_tag }} {{ form.description }}</div>
+  <fieldset class="visibility">
+    <legend>Who can see it</legend>
+    {% for radio in form.visibility %}{{ radio }}{% endfor %}
+  </fieldset>
+
+  <h2>Cards</h2>
+  {{ formset.management_form }}
+  {{ formset.non_form_errors }}
+  <ol class="card-rows" id="card-rows">
+    {% for row in formset %}{% include "kwizlets/_card_row.html" %}{% endfor %}
+  </ol>
+  <template id="card-template">{% with row=formset.empty_form %}{% include "kwizlets/_card_row.html" %}{% endwith %}</template>
+  <p><button type="button" class="button small" id="add-card" hidden>Add a card</button></p>
+
+  <details class="paste" {% if form.paste.errors or not kwizlet %}open{% endif %}>
+    <summary>{{ form.paste.label }}</summary>
+    {{ form.paste.errors }}
+    <label for="{{ form.paste.id_for_label }}" class="visually-hidden">{{ form.paste.label }}</label>
+    {{ form.paste }}
+    <p class="help">{{ form.paste.help_text }} For example: <code>mitochondria - the powerhouse of the cell</code></p>
+  </details>
+
+  <div class="actions">
+    <button type="submit" class="button primary">Save</button>
+    {% if kwizlet %}<a class="button quiet" href="{{ kwizlet.get_absolute_url }}">Cancel</a>{% endif %}
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/kwizlet-editor.js' %}" defer></script>
+{% endblock %}

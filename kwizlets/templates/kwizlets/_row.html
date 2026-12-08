@@ -1,0 +1,5 @@
+<li class="kwiz-row">
+  <a class="kwiz-row-title" href="{{ kwizlet.get_absolute_url }}">{{ kwizlet.title }}</a>
+  <span class="kwiz-row-meta">{{ kwizlet.card_count }} card{{ kwizlet.card_count|pluralize }}{% if kwizlet.owner %}, by {{ kwizlet.owner }}{% endif %}{% if show_visibility %}, {{ kwizlet.get_visibility_display|lower }}{% endif %}</span>
+  {% if kwizlet.description %}<p class="kwiz-row-desc">{{ kwizlet.description|truncatewords:30 }}</p>{% endif %}
+</li>

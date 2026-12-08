@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "accounts.canvasproxy",
     "accounts",
     "kwizzes",
+    "kwizlets",
     "games",
     "repos",
 ]

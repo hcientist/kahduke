@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}{{ kwizlet.title }} · Kwizlets · KahDuke{% endblock %}
+{% block link_preview %}{% include "_link_preview.html" with og_title=kwizlet.title og_description=kwizlet.description|default:"Flash cards on KahDuke. Study them, take a test, or play the matching game." %}{% endblock %}
+
+{% block content %}
+<div class="kwiz-head">
+  <p class="kwiz-row-meta"><a href="{% url 'kwizlets:index' %}">Kwizlets</a></p>
+  <h1>{{ kwizlet.title }}</h1>
+  <p class="kwiz-row-meta">
+    {{ cards|length }} card{{ cards|length|pluralize }}, {{ kwizlet.get_visibility_display|lower }}{% if kwizlet.owner %}, by {{ kwizlet.owner }}{% endif %}{% if kwizlet.copied_from %}, copied from <a href="{{ kwizlet.copied_from.get_absolute_url }}">{{ kwizlet.copied_from }}</a>{% endif %}
+  </p>
+  {% if kwizlet.description %}<p class="lede">{{ kwizlet.description|linebreaksbr }}</p>{% endif %}
+</div>
+
+{% if cards %}
+<nav class="study-modes" aria-label="Study">
+  <a class="study-mode" href="{% url 'kwizlets:study' kwizlet.pk 'cards' %}" data-testid="mode-cards">
+    <span class="study-mode-name">Flashcards</span>
+    <span class="study-mode-how">Flip each card, and sort what you know from what you're still learning.</span>
+  </a>
+  <a class="study-mode" href="{% url 'kwizlets:study' kwizlet.pk 'test' %}" data-testid="mode-test">
+    <span class="study-mode-name">Test</span>
+    <span class="study-mode-how">A practice test from these cards: multiple choice, written answers, and true or false.</span>
+  </a>
+  {% if cards|length >= 2 %}
+  <a class="study-mode" href="{% url 'kwizlets:study' kwizlet.pk 'match' %}" data-testid="mode-match">
+    <span class="study-mode-name">Match</span>
+    <span class="study-mode-how">Pair every term with its definition against the clock.</span>
+  </a>
+  {% endif %}
+</nav>
+{% endif %}
+
+<div class="actions">
+  {% if can_edit %}<a class="button" href="{% url 'kwizlets:edit' kwizlet.pk %}">Edit cards</a>{% endif %}
+  <form method="post" action="{% url 'kwizlets:copy' kwizlet.pk %}" class="inline">
+    {% csrf_token %}
+    <button type="submit" class="button quiet">Copy into my own kwizlet</button>
+  </form>
+  {% if cards|length >= 2 %}
+  <form method="post" action="{% url 'kwizlets:to_kwiz' kwizlet.pk %}" class="inline">
+    {% csrf_token %}
+    <button type="submit" class="button quiet" data-testid="to-kwiz" title="One multiple-choice kwestion per card, asking for the term from its definition, ready to host for a class.">Turn into a kwiz to host</button>
+  </form>
+  {% endif %}
+</div>
+
+<h2>The cards</h2>
+{% if cards %}
+<dl class="card-list">
+  {% for card in cards %}
+  <div class="card-item"><dt>{{ card.term|linebreaksbr }}</dt><dd>{{ card.definition|linebreaksbr }}</dd></div>
+  {% endfor %}
+</dl>
+{% else %}
+<p class="empty">No cards yet.{% if can_edit %} <a href="{% url 'kwizlets:edit' kwizlet.pk %}">Add some</a>.{% endif %}</p>
+{% endif %}
+
+{% if can_edit %}
+<section class="danger-zone">
+  {% if not kwizlet.owner %}
+  <h2>Your private edit link</h2>
+  <p>Anyone with this link can edit this kwizlet. Keep it somewhere safe; it's how you get back here from another browser.</p>
+  <p><input class="copy-field" type="text" readonly value="{{ edit_link }}" aria-label="Private edit link" onclick="this.select()"></p>
+  {% endif %}
+  <form method="post" action="{% url 'kwizlets:delete' kwizlet.pk %}" class="inline"
+        onsubmit="return confirm('Delete “{{ kwizlet.title|escapejs }}” for good?');">
+    {% csrf_token %}
+    <button type="submit" class="button danger">Delete this kwizlet</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
