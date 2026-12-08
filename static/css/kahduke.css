@@ -544,6 +544,23 @@ body.stage .masthead { background: var(--purple-deep); }
   gap: 1rem;
   text-align: center;
 }
+.lobby-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem clamp(1.5rem, 4vw, 3.5rem);
+}
+.lobby-code { display: flex; flex-direction: column; align-items: center; }
+.join-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.join-qr svg {
+  display: block;
+  width: clamp(9rem, 20vw, 16rem);
+  height: auto;
+  border-radius: var(--radius-control);
+  image-rendering: pixelated;
+}
+.join-qr figcaption { font-size: var(--step--1); color: var(--cs-ice); }
 .lobby-how { margin: 0; font-size: var(--step-2); }
 .lobby-how a { color: var(--cs-ice); font-weight: 700; text-decoration: none; }
 .lobby-how a:hover { text-decoration: underline; }
@@ -808,6 +825,7 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 }
 @media (max-width: 50rem) { .challenge-board { grid-template-columns: 1fr; } }
 .challenge-join { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; }
+.challenge-join .join-qr svg { width: clamp(8rem, 13vw, 12rem); }
 .shortcode.small .digit { width: clamp(2.5rem, 6vw, 5rem); font-size: clamp(2rem, 5vw, 4rem); }
 .challenge-playing { list-style: none; padding: 0; margin: 0; width: 100%; max-width: 24rem; }
 .challenge-playing li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; }

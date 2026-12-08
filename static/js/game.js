@@ -112,9 +112,12 @@
         h("p", { class: "stage-title" }, state.kwiz_title),
         h("button", { class: "button quiet small", onclick: () => confirmEnd() }, "End game")),
       h("section", { class: "lobby" },
-        h("p", { class: "lobby-how" }, "Go to ",
-          h("a", { href: root.dataset.joinUrl, target: "_blank" }, bare(root.dataset.joinUrl)), " and enter"),
-        h("p", { class: "shortcode", "aria-label": `Game code ${state.shortcode}` }, digits),
+        h("div", { class: "lobby-join" },
+          h("div", { class: "lobby-code" },
+            h("p", { class: "lobby-how" }, "Go to ",
+              h("a", { href: root.dataset.joinUrl, target: "_blank" }, bare(root.dataset.joinUrl)), " and enter"),
+            h("p", { class: "shortcode", "aria-label": `Game code ${state.shortcode}` }, digits)),
+          joinQr()),
         shareLink(root.dataset.shareUrl),
         h("p", { class: "lobby-count" },
           state.player_count === 0
@@ -129,6 +132,13 @@
           "data-testid": "start-game",
         }, "Start the kwiz")),
     );
+  }
+
+  // The invite link as a QR code (drawn by the server into a <template>),
+  // so people in the room can join by pointing a phone camera at it.
+  function joinQr() {
+    const template = document.getElementById("join-qr");
+    return template ? template.content.firstElementChild.cloneNode(true) : null;
   }
 
   // "https://host/play/" -> "host/play", for reading off a projector.
@@ -438,7 +448,9 @@
         h("div", { class: "challenge-join" },
           h("p", { class: "lobby-how" }, "Finished? Go to ",
             h("a", { href: root.dataset.joinUrl, target: "_blank" }, bare(root.dataset.joinUrl)), " and enter"),
-          h("p", { class: "shortcode small", "aria-label": `Game code ${state.shortcode}` }, digits),
+          h("div", { class: "lobby-join" },
+            h("p", { class: "shortcode small", "aria-label": `Game code ${state.shortcode}` }, digits),
+            joinQr()),
           shareLink(root.dataset.shareUrl),
           h("p", { class: "lobby-count" },
             `${state.finished_count} finished · ${state.playing.length} playing`

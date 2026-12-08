@@ -11,6 +11,8 @@
 <div id="game" data-role="host" data-mode="{{ game.mode }}" data-shortcode="{{ game.shortcode }}" data-join-url="{{ join_url }}" data-share-url="{{ share_url }}" data-done-url="{% url 'kwizzes:dashboard' %}">
   <p class="stage-wait">Connecting…</p>
 </div>
+{# game.js puts this next to the join code. #}
+<template id="join-qr"><figure class="join-qr" role="img" aria-label="QR code for the invite link">{{ join_qr|safe }}<figcaption aria-hidden="true">Scan to join</figcaption></figure></template>
 {% endblock %}
 
 {% block scripts %}

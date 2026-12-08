@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 
+import segno
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -53,6 +54,10 @@ def host_screen(request, shortcode):
         raise Http404
     join_url = request.build_absolute_uri(reverse("join"))
     share_url = f"{join_url}?{urlencode({'code': game.shortcode})}"
+    # Dark on white with a quiet zone, which every phone camera reads.
+    join_qr = segno.make(share_url, error="m").svg_inline(
+        scale=1, border=2, dark="#2f005b", light="#ffffff"
+    )
     return render(
         request,
         "games/host.html",
@@ -61,6 +66,7 @@ def host_screen(request, shortcode):
             "join_url": join_url,
             "share_url": share_url,
             "mode": game.mode,
+            "join_qr": join_qr,
         },
     )
 
