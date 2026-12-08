@@ -243,7 +243,16 @@
         else if (q.type === "choice") ok = value === q.answer;
         else ok = value !== "" && (value === "true") === q.truth;
         if (ok) right += 1;
-        li.querySelectorAll("input").forEach((input) => { input.disabled = true; });
+        li.querySelectorAll("input").forEach((input) => {
+          input.disabled = true;
+          // Mark the picked choice and the right one, since disabled radios
+          // are hard to read.
+          const label = input.closest("label");
+          if (!label || input.type !== "radio") return;
+          if (input.checked) label.classList.add("picked");
+          const correct = q.type === "choice" ? input.value === q.answer : (input.value === "true") === q.truth;
+          if (correct) label.classList.add("correct");
+        });
         li.classList.add(ok ? "right" : "wrong");
         const feedback = li.querySelector(".test-feedback");
         const answerLine = q.type === "truefalse"

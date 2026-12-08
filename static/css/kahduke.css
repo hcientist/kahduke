@@ -910,6 +910,10 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 .test-choices.tf { grid-template-columns: auto auto; justify-content: start; column-gap: 1.5rem; }
 .test-choices.tf legend { grid-column: 1 / -1; padding: 0.5rem 0.75rem; margin-bottom: 0.35rem; background: var(--surface); border-radius: var(--radius-control); }
 .test-feedback { margin-top: 0.5rem; }
+.test-choices label.picked { font-weight: 700; }
+.test-q.wrong .test-choices label.picked { color: var(--danger); text-decoration: line-through; }
+.test-choices label.correct { color: var(--teal-deep); font-weight: 700; text-decoration: none; }
+.test-choices label.correct::after { content: " ✓"; }
 .test-q.right .test-feedback strong { color: var(--teal-deep); }
 .test-q.wrong .test-feedback strong { color: var(--danger); }
 .test-score { font-family: var(--font-display); font-size: var(--step-3); font-weight: 800; color: var(--jmu-purple); margin: 0 0 1rem; }
