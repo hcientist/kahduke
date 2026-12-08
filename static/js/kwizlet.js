@@ -260,7 +260,7 @@
           : `Answer: ${q.answer}`;
         feedback.replaceChildren(
           h("strong", {}, ok ? "✓ Right. " : value ? "✗ Not quite. " : "✗ Skipped. "),
-          ok && q.type !== "truefalse" ? null : answerLine);
+          ok && q.type !== "truefalse" ? "" : answerLine);
         if (!ok && q.type === "written" && value.trim()) {
           // A written answer can be right in other words; let them say so.
           const fix = h("button", {
