@@ -7,7 +7,7 @@
 <div class="kwiz-head">
   <h1>{{ kwiz.title }}</h1>
   <p class="kwiz-row-meta">
-    {{ kwiz.get_visibility_display }}{% if kwiz.owner %}, by {{ kwiz.owner }}{% endif %}{% if kwiz.remixed_from %}, remixed from <a href="{{ kwiz.remixed_from.get_absolute_url }}">{{ kwiz.remixed_from }}</a>{% endif %}
+    {{ kwiz.get_visibility_display }}{% if kwiz.owner %}, by {{ kwiz.owner }}{% endif %}{% if kwiz.remixed_from %}, remixed from <a href="{{ kwiz.remixed_from.get_absolute_url }}">{{ kwiz.remixed_from }}</a>{% endif %}{% if kwiz.peer_instruction %}<span class="badge" title="Each kwestion is voted on twice: no results after the first vote, then a discussion and a revote.">Peer instruction</span>{% endif %}
   </p>
   {% if kwiz.description %}<p class="lede">{{ kwiz.description|linebreaksbr }}</p>{% endif %}
 
@@ -59,9 +59,10 @@
 
 <ol class="kwestion-list">
   {% for slot in slots %}
-  <li class="kwestion">
+  <li class="kwestion{% if slot.asked_as_revote %} is-revote{% endif %}">
+    {% if slot.asked_as_revote %}<p class="kwestion-meta revote-note">The revote for the kwestion above</p>{% endif %}
     <p class="kwestion-prompt">{{ slot.kwestion.prompt }}</p>
-    <p class="kwestion-meta">{% if slot.is_scored %}{{ slot.points }} points{% else %}Not scored{% endif %}, {{ slot.time_limit_sec }} seconds, {{ slot.kwestion.get_scoring_mode_display|lower }}{% if slot.effective_reveal_mode == "counts" %}; afterwards shows how many picked each, not the answer{% elif slot.effective_reveal_mode == "hidden" %}; afterwards shows nothing{% endif %}</p>
+    <p class="kwestion-meta">{% if slot.is_scored %}{{ slot.points }} points{% else %}Not scored{% endif %}, {{ slot.time_limit_sec }} seconds, {{ slot.kwestion.get_scoring_mode_display|lower }}{% if slot.effective_reveal_mode == "counts" %}; afterwards shows how many picked each, not the answer{% elif slot.effective_reveal_mode == "hidden" %}; afterwards shows nothing{% endif %}{% if slot.uses_peer_instruction %}; peer instruction: voted on twice, scored and revealed only after the revote{% endif %}</p>
     {% if can_edit %}
     <ul class="choice-list">
       {% for choice in slot.kwestion.choices.all %}

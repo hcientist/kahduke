@@ -1,3 +1,5 @@
+from urllib.parse import parse_qs
+
 from asgiref.sync import async_to_sync
 from channels.generic.websocket import JsonWebsocketConsumer
 
@@ -24,11 +26,15 @@ class GameConsumer(JsonWebsocketConsumer):
     """One socket per screen. The URL picks the game; the session decides
     whether this screen is the host, a player, or neither (rejected).
 
-    Host sends:   {"action": "start" | "close" | "next" | "end"}
+    Host sends:   {"action": "start" | "close" | "next" | "end"}, and for
+                  peer instruction "discuss" and "revote".
     Player sends: {"action": "answer", "choice_id": <id>}
     In a challenge, players also send "begin" and "timeout", and the host
     only "end".
     Server sends: the snapshot from games.state, after every change.
+
+    A host socket opened with ?view=facilitator is the private facilitator
+    screen, which also gets live counts and the right answers.
     """
 
     def connect(self):
@@ -43,6 +49,8 @@ class GameConsumer(JsonWebsocketConsumer):
 
         self.game_id = game.pk
         self.is_host = can_host_game(self.scope, game)
+        query = parse_qs(self.scope.get("query_string", b"").decode())
+        self.is_facilitator = self.is_host and query.get("view") == ["facilitator"]
         self.player = None if self.is_host else player_for(self.scope, game)
         if not self.is_host and self.player is None:
             self.close(code=4003)
@@ -85,8 +93,12 @@ class GameConsumer(JsonWebsocketConsumer):
                 game.advance()
             case ("close", "kwestion"):
                 game.close_kwestion()
-            case ("next", "reveal"):
+            case ("next", "reveal" | "discuss"):
                 game.advance()
+            case ("discuss", _):
+                return game.discuss()
+            case ("revote", _):
+                return game.revote()
             case ("end", phase) if phase != "finished":
                 game.end()
             case _:
@@ -119,8 +131,9 @@ class GameConsumer(JsonWebsocketConsumer):
             return False
         # Close the kwestion early once everyone has answered.
         game = GameSession.objects.get(pk=self.game_id)
-        slot = game.current_slot()
-        if slot and slot.responses.count() >= game.players.count():
+        slot = game.answer_slot()
+        answered = slot.responses.filter(round=game.round).count() if slot else 0
+        if slot and answered >= game.players.count():
             game.close_kwestion()
         return True
 
@@ -128,7 +141,12 @@ class GameConsumer(JsonWebsocketConsumer):
         self.send_snapshot()
 
     def send_snapshot(self):
+        role = "player"
+        if self.is_host:
+            role = "facilitator" if self.is_facilitator else "host"
         self.send_json(
-            {"role": "host" if self.is_host else "player"}
-            | snapshot(self.game_id, player=self.player)
+            {"role": role}
+            | snapshot(
+                self.game_id, player=self.player, facilitator=self.is_facilitator
+            )
         )

@@ -558,3 +558,233 @@ class ChallengeTests(TestCase):
     def test_live_games_are_unchanged(self):
         game = GameSession.start_for(self.kwiz)
         self.assertEqual((game.mode, game.phase), ("live", "lobby"))
+
+
+class PeerInstructionTests(TestCase):
+    """A kwiz in peer-instruction mode asks each kwestion twice: a first vote
+    with no results, a discussion, then a revote that reveals and scores."""
+
+    def setUp(self):
+        self.kwiz = make_kwiz(kwestions=3, peer_instruction=True)
+        self.slots = list(self.kwiz.ordered_slots())
+        self.game = GameSession.start_for(self.kwiz)
+        self.alice = Player.objects.create(game_session=self.game, nickname="alice")
+        self.bob = Player.objects.create(game_session=self.game, nickname="bob")
+
+    def choice(self, slot, body):
+        return slot.kwestion.choices.get(body=body)
+
+    def test_first_vote_shows_and_scores_nothing(self):
+        self.game.advance()
+        slot = self.slots[0]
+        response = self.alice.answer(self.choice(slot, "right").pk)
+        self.assertEqual((response.round, response.points_awarded), (1, 0))
+        self.bob.answer(self.choice(slot, "wrong").pk)
+        self.game.close_kwestion()
+
+        host = snapshot(self.game.pk)
+        self.assertEqual(host["phase"], "reveal")
+        self.assertEqual(host["peer"], {"round": 1, "same_kwestion": True})
+        self.assertEqual(host["reveal_mode"], "hidden")
+        self.assertEqual(host["reveal"], [])
+        self.assertNotIn("facilitator", host)
+        phone = snapshot(self.game.pk, player=self.alice)
+        self.assertNotIn("points_awarded", phone["me"])
+        self.assertEqual(phone["me"]["score"], 0)
+
+        # Only the facilitator sees how the first vote went.
+        private = snapshot(self.game.pk, facilitator=True)["facilitator"]
+        counts = {c["body"]: c["count"] for c in private["now"]["choices"]}
+        self.assertEqual(counts, {"right": 1, "wrong": 1})
+        self.assertEqual(private["now"]["credit_pct"], 50)
+        self.assertEqual(private["next_prompt"], "Q1")
+
+    def test_discuss_then_revote_the_same_kwestion(self):
+        slot = self.slots[0]
+        self.game.advance()
+        self.alice.answer(self.choice(slot, "wrong").pk)
+        self.bob.answer(self.choice(slot, "wrong").pk)
+        self.game.close_kwestion()
+
+        self.assertTrue(self.game.discuss())
+        self.assertEqual(self.game.phase, "discuss")
+        self.assertFalse(self.game.discuss())
+        phone = snapshot(self.game.pk, player=self.alice)
+        self.assertEqual(
+            phone["me"]["answered_choice_id"], self.choice(slot, "wrong").pk
+        )
+
+        self.assertTrue(self.game.revote())
+        self.assertEqual((self.game.phase, self.game.round), ("kwestion", 2))
+        self.assertFalse(self.game.revote())
+        self.assertEqual(
+            snapshot(self.game.pk, player=self.alice)["me"]["answered_choice_id"],
+            None,
+        )
+        response = self.alice.answer(self.choice(slot, "right").pk)
+        self.assertEqual(response.round, 2)
+        self.assertGreater(response.points_awarded, 0)
+        self.bob.answer(self.choice(slot, "wrong").pk)
+        self.game.close_kwestion()
+
+        host = snapshot(self.game.pk)
+        self.assertEqual(host["reveal_mode"], "full")
+        rows = {r["id"]: r for r in host["reveal"]}
+        right = rows[self.choice(slot, "right").pk]
+        self.assertEqual((right["before"], right["count"]), (0, 1))
+        private = snapshot(self.game.pk, facilitator=True)["facilitator"]
+        self.assertEqual(private["first"]["credit_pct"], 0)
+        self.assertEqual(private["now"]["credit_pct"], 50)
+        self.assertEqual(
+            private["shift"],
+            {
+                "stayed_right": 0,
+                "now_right": 1,
+                "now_wrong": 0,
+                "stayed_wrong": 1,
+                "changed": 1,
+            },
+        )
+
+        self.game.advance()
+        self.assertEqual(
+            (self.game.current_position, self.game.round, self.game.phase),
+            (1, 1, "kwestion"),
+        )
+
+    def test_a_revote_slot_is_the_second_round(self):
+        revote = self.slots[1]
+        revote.is_revote = True
+        revote.save()
+        self.assertEqual(
+            [s.pk for s in self.kwiz.stops()], [self.slots[0].pk, self.slots[2].pk]
+        )
+
+        self.game.advance()
+        self.alice.answer(self.choice(self.slots[0], "right").pk)
+        self.game.close_kwestion()
+        self.game.revote()
+        state = snapshot(self.game.pk)
+        self.assertEqual(state["kwestion"]["prompt"], "Q1")
+        self.assertEqual(
+            (state["kwestion"]["number"], state["kwestion"]["total"]), (1, 2)
+        )
+        self.assertEqual(state["peer"]["same_kwestion"], False)
+        # An answer to the first kwestion is no use now.
+        self.assertIsNone(self.alice.answer(self.choice(self.slots[0], "right").pk))
+        response = self.alice.answer(self.choice(revote, "wrong").pk)
+        self.assertEqual((response.kwiz_kwestion, response.round), (revote, 2))
+        self.game.close_kwestion()
+        private = snapshot(self.game.pk, facilitator=True)["facilitator"]
+        self.assertEqual(private["first"]["prompt"], "Q0")
+        self.assertEqual(private["shift"]["now_wrong"], 1)
+        self.assertNotIn("changed", private["shift"])
+
+        # Next skips the revote slot: it was this kwestion's second round.
+        self.game.advance()
+        self.assertEqual(self.game.current_position, 2)
+
+    def test_skipping_the_revote(self):
+        revote = self.slots[1]
+        revote.is_revote = True
+        revote.save()
+        self.game.advance()
+        self.game.close_kwestion()
+        self.game.advance()
+        self.assertEqual(self.game.current_position, 2)
+
+    def test_a_kwestion_can_opt_out(self):
+        slot = self.slots[0]
+        slot.peer_instruction = False
+        slot.save()
+        self.game.advance()
+        response = self.alice.answer(self.choice(slot, "right").pk)
+        self.assertGreater(response.points_awarded, 0)
+        self.game.close_kwestion()
+        self.assertIsNone(snapshot(self.game.pk)["peer"])
+        self.assertFalse(self.game.discuss())
+        self.assertFalse(self.game.revote())
+
+    def test_revote_flag_without_peer_instruction_is_a_normal_kwestion(self):
+        kwiz = make_kwiz(kwestions=2)
+        second = kwiz.ordered_slots()[1]
+        second.is_revote = True
+        second.save()
+        self.assertEqual(len(kwiz.stops()), 2)
+
+
+class FacilitatorScreenTests(TestCase):
+    def test_only_the_host_can_open_it(self):
+        kwiz = make_kwiz(visibility=Kwiz.Visibility.PUBLIC, peer_instruction=True)
+        self.client.post(reverse("games:start", args=[kwiz.pk]))
+        game = GameSession.objects.get()
+        url = reverse("games:facilitate", args=[game.shortcode])
+        host = self.client.get(reverse("games:host", args=[game.shortcode]))
+        self.assertContains(host, f'data-facilitate-url="{url}"')
+        response = self.client.get(url)
+        self.assertContains(response, 'data-role="facilitator"')
+        self.assertEqual(self.client_class().get(url).status_code, 404)
+
+
+class PeerInstructionConsumerTests(TransactionTestCase):
+    async def connect(self, session_key, shortcode, view=""):
+        communicator = WebsocketCommunicator(
+            application,
+            f"/ws/games/{shortcode}/{view}",
+            headers=[
+                (b"cookie", f"sessionid={session_key}".encode()),
+                (b"origin", b"http://localhost"),
+            ],
+        )
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+        return communicator
+
+    async def test_vote_discuss_revote(self):
+        kwiz = await sync_to_async(make_kwiz)(kwestions=1, peer_instruction=True)
+        game = await sync_to_async(GameSession.start_for)(kwiz)
+        player = await Player.objects.acreate(game_session=game, nickname="duke")
+        host_key = await sync_to_async(session_with)(HOST_TOKENS, game.host_token)
+        player_key = await sync_to_async(session_with)(
+            PLAYER_TOKENS, player.session_token
+        )
+        projector = await self.connect(host_key, game.shortcode)
+        private = await self.connect(host_key, game.shortcode, "?view=facilitator")
+        phone = await self.connect(player_key, game.shortcode)
+        state = await private.receive_json_from()
+        self.assertEqual(state["role"], "facilitator")
+        state = await projector.receive_json_from()
+        self.assertEqual(state["role"], "host")
+        self.assertNotIn("facilitator", state)
+        await phone.receive_json_from()
+
+        async def everyone():
+            return [await c.receive_json_from() for c in (projector, private, phone)]
+
+        await private.send_json_to({"action": "start"})
+        _, _, state = await everyone()
+        wrong = next(c for c in state["kwestion"]["choices"] if c["body"] == "wrong")
+        right = next(c for c in state["kwestion"]["choices"] if c["body"] == "right")
+        await phone.send_json_to({"action": "answer", "choice_id": wrong["id"]})
+        shown, mine, _ = await everyone()
+        self.assertEqual((shown["phase"], shown["reveal"]), ("reveal", []))
+        self.assertEqual(mine["facilitator"]["now"]["answered"], 1)
+
+        await private.send_json_to({"action": "discuss"})
+        shown, _, state = await everyone()
+        self.assertEqual(shown["phase"], "discuss")
+        # Players can't move the game on.
+        await phone.send_json_to({"action": "revote"})
+        self.assertTrue(await phone.receive_nothing())
+
+        await projector.send_json_to({"action": "revote"})
+        _, _, state = await everyone()
+        self.assertEqual((state["phase"], state["peer"]["round"]), ("kwestion", 2))
+        await phone.send_json_to({"action": "answer", "choice_id": right["id"]})
+        shown, mine, state = await everyone()
+        self.assertEqual(shown["phase"], "reveal")
+        self.assertGreater(state["me"]["points_awarded"], 0)
+        self.assertEqual(mine["facilitator"]["shift"]["now_right"], 1)
+
+        for c in (projector, private, phone):
+            await c.disconnect()

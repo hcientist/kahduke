@@ -14,6 +14,14 @@ The kwiz's player screen setting works the same way: phones get the prompt
 and the answer text only if the kwiz says so; otherwise players read them off
 the projector and tap a shape.
 
+Peer instruction asks a kwestion twice. The first vote shows nobody the
+results; then the room discusses, and revotes on the same kwestion or on the
+revote slot that follows it. Only the revote reveals (as its reveal mode
+allows) and scores.
+
+The facilitator screen is the host's private one: it gets live counts and the
+right answers whatever the reveal mode, so it must stay off the projector.
+
 A self-paced challenge has its own snapshots (challenge_snapshot): the host
 gets a high-score board and everyone's progress; a player gets only their
 own current kwestion, and sees which answers were right only once they've
@@ -29,18 +37,23 @@ from .models import GameSession
 LEADERBOARD_SIZE = 5
 
 
-def _kwestion(game, slot):
-    kwestion = slot.kwestion
+def _kwestion(game, slot, ask=None):
+    """The kwestion on screen. `slot` is the stop the game is at; `ask` is
+    the slot being voted on, which differs only in a peer-instruction revote
+    that asks a related kwestion."""
+    ask = ask or slot
+    kwestion = ask.kwestion
     remaining_ms = None
     if game.kwestion_opened_at:
-        remaining_ms = max(slot.time_limit_sec * 1000 - game.ms_since_open(), 0)
+        remaining_ms = max(ask.time_limit_sec * 1000 - game.ms_since_open(), 0)
+    stops = [s.pk for s in game.kwiz.stops()]
     return {
         "position": slot.position,
-        "number": game.slots().filter(position__lt=slot.position).count() + 1,
-        "total": game.slots().count(),
+        "number": stops.index(slot.pk) + 1 if slot.pk in stops else len(stops),
+        "total": len(stops),
         "prompt": kwestion.prompt,
         "media_url": kwestion.media_url,
-        "time_limit_sec": slot.time_limit_sec,
+        "time_limit_sec": ask.time_limit_sec,
         "remaining_ms": remaining_ms,
         "choices": [
             {"id": c.id, "body": c.body, "media_url": c.media_url}
@@ -61,17 +74,95 @@ def _for_phone(kwestion, player_screen):
     return kwestion
 
 
-def _reveal(slot, mode):
+def _counts(slot, vote=1):
+    return dict(
+        slot.responses.filter(round=vote)
+        .values_list("answer_choice")
+        .annotate(n=Count("id"))
+    )
+
+
+def _reveal(slot, mode, vote=1, before=None):
+    """What the tiles show once voting closes. `before` is the first vote's
+    counts, when a peer-instruction revote asked the same kwestion again."""
     if mode == RevealMode.HIDDEN:
         return []
-    counts = dict(slot.responses.values_list("answer_choice").annotate(n=Count("id")))
+    counts = _counts(slot, vote)
     rows = []
     for c in slot.kwestion.choices.all():
         row = {"id": c.id, "count": counts.get(c.id, 0)}
+        if before is not None:
+            row["before"] = before.get(c.id, 0)
         if mode == RevealMode.FULL:
             row["correctness"] = float(c.correctness)
         rows.append(row)
     return rows
+
+
+def _tally(slot, vote):
+    """Every choice with its count and correctness, for the facilitator."""
+    counts = _counts(slot, vote)
+    choices = [
+        {
+            "id": c.id,
+            "body": c.body,
+            "correctness": float(c.correctness),
+            "count": counts.get(c.id, 0),
+        }
+        for c in slot.kwestion.choices.all()
+    ]
+    answered = sum(c["count"] for c in choices)
+    credit = sum(c["count"] * c["correctness"] for c in choices)
+    return {
+        "prompt": slot.kwestion.prompt,
+        "choices": choices,
+        "answered": answered,
+        "credit_pct": round(100 * credit / answered) if answered else None,
+    }
+
+
+def _shift(slot, ask):
+    """How answers moved between the first vote (on `slot`) and the revote
+    (on `ask`): counts of right→right, wrong→right, right→wrong, wrong→wrong
+    and, for the same kwestion, how many changed their answer."""
+    first = {
+        r.player_id: r.answer_choice
+        for r in slot.responses.filter(round=1).select_related("answer_choice")
+    }
+    shift = {"stayed_right": 0, "now_right": 0, "now_wrong": 0, "stayed_wrong": 0}
+    changed = 0
+    for r in ask.responses.filter(round=2).select_related("answer_choice"):
+        before = first.get(r.player_id)
+        if before is None or r.answer_choice is None:
+            continue
+        was, now = before.correctness > 0, r.answer_choice.correctness > 0
+        key = {
+            (True, True): "stayed_right",
+            (False, True): "now_right",
+            (True, False): "now_wrong",
+            (False, False): "stayed_wrong",
+        }[(was, now)]
+        shift[key] += 1
+        changed += before.pk != r.answer_choice_id
+    if ask == slot:
+        shift["changed"] = changed
+    return shift
+
+
+def _facilitator(game, slot, ask, peer):
+    """The private screen: live counts and the right answers, whatever the
+    projector and phones are allowed to show."""
+    if slot is None:
+        return {}
+    data = {"now": _tally(ask, game.round)}
+    if peer and game.round == 2:
+        data["first"] = _tally(slot, 1)
+        data["shift"] = _shift(slot, ask)
+    stops = game.kwiz.stops()
+    later = [s for s in stops if s.position > slot.position]
+    if later:
+        data["next_prompt"] = later[0].kwestion.prompt
+    return data
 
 
 def _leaderboard(game):
@@ -184,7 +275,7 @@ def challenge_snapshot(game, player=None):
     return data
 
 
-def snapshot(game_id, player=None):
+def snapshot(game_id, player=None, facilitator=False):
     game = GameSession.objects.select_related("kwiz").get(pk=game_id)
     if game.is_challenge:
         return challenge_snapshot(game, player)
@@ -199,20 +290,38 @@ def snapshot(game_id, player=None):
         # is zero and there is no leaderboard to show.
         "scored": game.kwiz.has_scored_slots,
         "player_screen": game.kwiz.player_screen,
+        "peer_instruction": game.kwiz.peer_instruction,
     }
-
     if phase == "lobby":
         data["players"] = [{"id": p.id, "nickname": p.nickname} for p in players]
 
-    slot = game.current_slot() if phase in ("kwestion", "reveal") else None
+    live = phase in ("kwestion", "reveal", "discuss")
+    slot = game.current_slot() if live else None
+    ask = peer = mode = None
     if slot is not None:
-        data["kwestion"] = _kwestion(game, slot)
-        data["answered"] = slot.responses.count()
-        data["reveal_mode"] = slot.effective_reveal_mode
+        peer = slot.uses_peer_instruction
+        ask = game.answer_slot(slot)
+        mode = ask.effective_reveal_mode
+        if peer and game.round == 1:
+            # The first vote never shows results, so nobody anchors on them.
+            mode = RevealMode.HIDDEN
+        data["kwestion"] = _kwestion(game, slot, ask)
+        data["answered"] = ask.responses.filter(round=game.round).count()
+        data["reveal_mode"] = mode
+        data["peer"] = (
+            {"round": game.round, "same_kwestion": game.kwiz.revote_for(slot) == slot}
+            if peer
+            else None
+        )
     if phase == "reveal" and slot is not None:
-        data["reveal"] = _reveal(slot, slot.effective_reveal_mode)
+        before = None
+        if peer and game.round == 2 and ask == slot:
+            before = _counts(slot, 1)
+        data["reveal"] = _reveal(ask, mode, game.round, before)
     if phase in ("reveal", "finished") and data["scored"]:
         data["leaderboard"] = _leaderboard(game)
+    if facilitator:
+        data["facilitator"] = _facilitator(game, slot, ask, peer)
 
     if player is not None:
         if "kwestion" in data:
@@ -221,10 +330,10 @@ def snapshot(game_id, player=None):
         me = {"id": player.id, "nickname": player.nickname}
         if data["scored"]:
             me["score"] = player.total_score
-        if slot is not None:
-            response = slot.responses.filter(player=player).first()
+        if ask is not None:
+            response = ask.responses.filter(player=player, round=game.round).first()
             me["answered_choice_id"] = response.answer_choice_id if response else None
-            if phase == "reveal" and slot.is_scored:
+            if phase == "reveal" and mode == RevealMode.FULL:
                 me["points_awarded"] = response.points_awarded if response else 0
         if phase in ("reveal", "finished") and data["scored"]:
             me["rank"] = (

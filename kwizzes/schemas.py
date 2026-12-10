@@ -45,6 +45,9 @@ class SlotIn(Schema):
     time_limit_override_sec: int | None = Field(default=None, ge=5, le=240)
     # "" means use the kwiz's reveal_mode.
     reveal_mode: RevealModeName | Literal[""] = ""
+    # None means use the kwiz's peer_instruction.
+    peer_instruction: bool | None = None
+    is_revote: bool = False
     kwestion: KwestionIn
 
 
@@ -54,6 +57,7 @@ class KwizIn(Schema):
     visibility: Literal["private", "public"] = "private"
     reveal_mode: RevealModeName = "full"
     player_screen: PlayerScreenName = "full"
+    peer_instruction: bool = False
     slots: list[SlotIn] = []
 
 
@@ -94,6 +98,8 @@ class SlotOut(Schema):
     points_override: int | None
     time_limit_override_sec: int | None
     reveal_mode: str
+    peer_instruction: bool | None
+    is_revote: bool
     kwestion: KwestionOut
 
 
@@ -104,6 +110,7 @@ class KwizOut(Schema):
     visibility: str
     reveal_mode: str
     player_screen: str
+    peer_instruction: bool
     owner: str | None
     remixed_from_id: int | None
     updated_at: datetime

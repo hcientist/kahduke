@@ -6,6 +6,7 @@ The format, all of it optional except at least a title:
     visibility: public          # private (default) | public
     reveal: full                # full (default) | counts | hidden
     players: full               # full (default) | answers | shapes
+    peer: on                    # off (default) | on: peer instruction
     ---
 
     # Sorting warm-up
@@ -29,6 +30,12 @@ kwestion's points, seconds to answer, scoring and reveal mode; on a choice it
 sets that choice's own points. An image on its own line in a kwestion, or at
 the end of a choice, becomes that item's media link.
 
+`peer: on` turns on peer instruction: each kwestion is voted on twice, with
+no results shown after the first vote and a discussion before the revote.
+`{peer=on}` or `{peer=off}` sets it for one kwestion. A kwestion marked
+`{revote}` is the revote for the peer-instruction kwestion above it, a
+related kwestion asked instead of repeating that one.
+
 `players:` is how much each phone shows: the kwestion and its answers
 (`full`), just the answers (`answers`), or just the four shapes (`shapes`),
 leaving the rest to the projector.
@@ -50,8 +57,12 @@ DEFAULT_TIME = KwestionIn.model_fields["default_time_limit_sec"].default
 ATTRS = re.compile(r"\{([^{}]*)\}\s*$")
 IMAGE = re.compile(r"!\[[^\]]*\]\(\s*(\S+?)\s*\)\s*$")
 CHOICE = re.compile(r"^\s*[-*+]\s+\[\s*([xX]|[01](?:\.\d+)?|\.\d+)?\s*\]\s+(.*)$")
-KWIZ_KEYS = {"title", "description", "visibility", "reveal", "players"}
-KWESTION_KEYS = {"points", "time", "scoring", "reveal"}
+KWIZ_KEYS = {"title", "description", "visibility", "reveal", "players", "peer"}
+KWESTION_KEYS = {"points", "time", "scoring", "reveal", "peer", "revote"}
+# Settings that may be written bare, meaning "yes": {revote}.
+FLAGS = {"revote"}
+YES = {"on", "yes", "true", "1"}
+NO = {"off", "no", "false", "0"}
 CHOICE_KEYS = {"points"}
 
 
@@ -68,7 +79,9 @@ def _attrs(text, allowed, where, errors):
     for part in text.split():
         key, sep, value = part.partition("=")
         key = key.strip().lower()
-        if not sep or not value:
+        if not sep and key in allowed & FLAGS:
+            attrs[key] = "yes"
+        elif not sep or not value:
             errors.append(f"{where}: “{part}” should look like key=value.")
         elif key not in allowed:
             errors.append(
@@ -157,6 +170,19 @@ def _parse_choice(match, where, errors):
     }
 
 
+def _switch(value, where, key, errors):
+    """on/off (yes/no, true/false) as a bool; None when unset or invalid."""
+    value = (value or "").strip().lower()
+    if not value:
+        return None
+    if value in YES:
+        return True
+    if value in NO:
+        return False
+    errors.append(f"{where}: {key} is on or off, not “{value}”.")
+    return None
+
+
 def _build_kwestion(raw, errors):
     where = f"Kwestion on line {raw['line']}"
     attrs = raw["attrs"]
@@ -181,6 +207,8 @@ def _build_kwestion(raw, errors):
     time = _int(attrs, "time", where, errors)
     return {
         "reveal_mode": reveal,
+        "peer_instruction": _switch(attrs.get("peer"), where, "peer", errors),
+        "is_revote": bool(_switch(attrs.get("revote"), where, "revote", errors)),
         "kwestion": {
             "prompt": "\n".join(raw["prompt"]).strip(),
             "media_url": raw["media_url"],
@@ -281,6 +309,9 @@ def parse(text):
         "visibility": settings.get("visibility", "private").lower(),
         "reveal_mode": settings.get("reveal", "full").lower(),
         "player_screen": settings.get("players", "full").lower(),
+        "peer_instruction": bool(
+            _switch(settings.get("peer"), "Frontmatter", "peer", errors)
+        ),
         "slots": slots,
     }
     if errors:
@@ -324,6 +355,7 @@ def render(kwiz):
         f"visibility: {kwiz.visibility}",
         f"reveal: {kwiz.reveal_mode}",
         f"players: {kwiz.player_screen}",
+        *(["peer: on"] if kwiz.peer_instruction else []),
         "---",
         "",
         f"# {kwiz.title}",
@@ -348,6 +380,10 @@ def render(kwiz):
             attrs.append("scoring=scale")
         if slot.reveal_mode:
             attrs.append(f"reveal={slot.reveal_mode}")
+        if slot.peer_instruction is not None:
+            attrs.append(f"peer={'on' if slot.peer_instruction else 'off'}")
+        if slot.is_revote:
+            attrs.append("revote")
         if attrs:
             out.append("{" + " ".join(attrs) + "}")
         out.append("")

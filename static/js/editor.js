@@ -59,6 +59,8 @@
     points_override: null,
     time_limit_override_sec: null,
     reveal_mode: "",
+    peer_instruction: null,
+    is_revote: false,
     kwestion: {
       prompt: "",
       media_url: "",
@@ -111,6 +113,11 @@
             `<label><input type="radio" name="player_screen" value="${value}"> ${label}</label>`).join("")}
           <p class="hint">Showing less keeps eyes on the projector, and keeps a phone from giving anything away.</p>
         </fieldset>
+        <fieldset class="visibility">
+          <legend>Peer instruction</legend>
+          <label><input type="checkbox" name="peer_instruction"> Ask each kwestion twice</label>
+          <p class="hint">Players vote, with no results shown to anyone but you (on the facilitator screen). Then they discuss with neighbors and vote again, on the same kwestion or on a related one you mark as its revote. Only the revote shows results and scores. You can change this for a single kwestion below.</p>
+        </fieldset>
       </form>
       <ol class="kwestion-list editing"></ol>
       <p class="actions">
@@ -137,11 +144,12 @@
     meta.querySelector(`[name=visibility][value=${kwiz.visibility}]`).checked = true;
     meta.querySelector(`[name=reveal_mode][value=${kwiz.reveal_mode}]`).checked = true;
     meta.querySelector(`[name=player_screen][value=${kwiz.player_screen}]`).checked = true;
+    meta.elements.peer_instruction.checked = kwiz.peer_instruction;
     meta.addEventListener("input", (e) => {
-      kwiz[e.target.name] = e.target.value;
+      kwiz[e.target.name] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
       markDirty();
-      // Each kwestion's "same as the kwiz" option names the kwiz's mode.
-      if (e.target.name === "reveal_mode") renderSlots();
+      // Each kwestion's "same as the kwiz" options name the kwiz's settings.
+      if (e.target.name === "reveal_mode" || e.target.name === "peer_instruction") renderSlots();
     });
 
     renderSlots();
@@ -159,10 +167,31 @@
     }
   }
 
+  // Must match KwizKwestion.uses_peer_instruction.
+  const usesPeer = (slot) => !slot.is_revote && (slot.peer_instruction ?? kwiz.peer_instruction);
+
   function renderSlot(slot, index) {
     const el = slotTemplate.content.firstElementChild.cloneNode(true);
     const k = slot.kwestion;
+    const previous = kwiz.slots[index - 1];
     el.querySelector(".slot-number").textContent = `Kwestion ${index + 1}`;
+    if (previous) {
+      // A related kwestion asked as the revote of the one above, instead of
+      // repeating it.
+      const revote = document.createElement("label");
+      revote.className = "revote-toggle";
+      revote.innerHTML = '<input type="checkbox"> Revote for the kwestion above';
+      const box = revote.querySelector("input");
+      box.checked = slot.is_revote;
+      revote.title = usesPeer(previous) ? "" : "The kwestion above doesn't use peer instruction, so this is asked as a kwestion of its own.";
+      box.addEventListener("input", () => {
+        slot.is_revote = box.checked;
+        markDirty();
+        renderSlots();
+      });
+      el.querySelector(".slot-tools").after(revote);
+      el.classList.toggle("is-revote", slot.is_revote && usesPeer(previous));
+    }
     el.dataset.mode = k.scoring_mode;
 
     const others = (k.used_in || 0) - (slot.id ? 1 : 0);
@@ -190,10 +219,11 @@
 
     const overrides = document.createElement("details");
     overrides.className = "overrides";
-    overrides.open = slot.points_override !== null || slot.time_limit_override_sec !== null || !!slot.reveal_mode;
+    overrides.open = slot.points_override !== null || slot.time_limit_override_sec !== null || !!slot.reveal_mode
+      || slot.peer_instruction != null;
     const kwizMode = REVEAL_MODES.find(([value]) => value === kwiz.reveal_mode)[1];
     overrides.innerHTML = `
-      <summary>Different points, time or results for this kwestion</summary>
+      <summary>Different points, time, results or peer instruction for this kwestion</summary>
       <div class="field-row">
         <label>Points here <input type="number" min="0" max="10000" step="100" data-o="points_override" placeholder="${k.default_points}"></label>
         <label>Seconds here <input type="number" min="5" max="240" data-o="time_limit_override_sec" placeholder="${k.default_time_limit_sec}"></label>
@@ -203,7 +233,21 @@
           <option value="">Same as the kwiz (${kwizMode.toLowerCase()})</option>
           ${REVEAL_MODES.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}
         </select>
+      </label>
+      <label class="reveal-override">Peer instruction
+        <select data-p="peer_instruction"${slot.is_revote ? " disabled" : ""}>
+          <option value="">Same as the kwiz (${kwiz.peer_instruction ? "ask twice" : "ask once"})</option>
+          <option value="on">Ask twice, with a discussion between</option>
+          <option value="off">Ask once</option>
+        </select>
       </label>`;
+    const peer = overrides.querySelector("[data-p]");
+    peer.value = slot.peer_instruction == null ? "" : slot.peer_instruction ? "on" : "off";
+    peer.addEventListener("input", () => {
+      slot.peer_instruction = peer.value === "" ? null : peer.value === "on";
+      markDirty();
+      renderSlots();
+    });
     const reveal = overrides.querySelector("[data-r]");
     reveal.value = slot.reveal_mode ?? "";
     reveal.addEventListener("input", () => {
@@ -313,6 +357,8 @@
             points_override: null,
             time_limit_override_sec: null,
             reveal_mode: "",
+            peer_instruction: null,
+            is_revote: false,
             kwestion: kw,
           });
           markDirty();
@@ -345,6 +391,8 @@
         points_override: s.points_override,
         time_limit_override_sec: s.time_limit_override_sec,
         reveal_mode: s.reveal_mode ?? "",
+        peer_instruction: s.peer_instruction ?? null,
+        is_revote: !!s.is_revote,
         kwestion: {
           prompt: s.kwestion.prompt,
           media_url: s.kwestion.media_url,

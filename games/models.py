@@ -70,6 +70,10 @@ class GameSession(models.Model):
     current_position = models.PositiveIntegerField(null=True, blank=True)
     # When the current kwestion opened. Null while showing its results.
     kwestion_opened_at = models.DateTimeField(null=True, blank=True)
+    # Peer instruction: which vote on the current kwestion (1, or 2 for the
+    # revote), and whether the room is discussing between the two.
+    round = models.PositiveSmallIntegerField(default=1)
+    discussing = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
     ended_at = models.DateTimeField(null=True, blank=True)
@@ -123,19 +127,29 @@ class GameSession(models.Model):
 
     @property
     def phase(self):
-        """lobby, kwestion (answering open), reveal (showing results), or
-        finished. A challenge is just open or finished; each player has their
-        own place in it."""
+        """lobby, kwestion (answering open), reveal (showing results),
+        discuss (peer instruction, between votes), or finished. A challenge
+        is just open or finished; each player has their own place in it."""
         if self.is_challenge:
             return "finished" if self.status == self.Status.FINISHED else "open"
         if self.status == self.Status.LOBBY:
             return "lobby"
         if self.status == self.Status.FINISHED:
             return "finished"
-        return "kwestion" if self.kwestion_opened_at else "reveal"
+        if self.kwestion_opened_at:
+            return "kwestion"
+        return "discuss" if self.discussing else "reveal"
 
     def slots(self):
         return self.kwiz.ordered_slots()
+
+    def answer_slot(self, slot=None):
+        """The slot being voted on now: the current one, or in a revote, the
+        revote slot that follows it (if it has one)."""
+        slot = slot or self.current_slot()
+        if slot is None or self.round == 1:
+            return slot
+        return self.kwiz.revote_for(slot)
 
     def current_slot(self):
         if self.current_position is None:
@@ -158,7 +172,15 @@ class GameSession(models.Model):
         slots = self.slots()
         if self.current_position is not None:
             slots = slots.filter(position__gt=self.current_position)
+        current = self.current_slot()
+        if current is not None and current.uses_peer_instruction:
+            # Its revote slot, if any, was asked as its second round.
+            revote = self.kwiz.revote_for(current)
+            if revote != current:
+                slots = slots.filter(position__gt=revote.position)
         next_slot = slots.first()
+        self.round = 1
+        self.discussing = False
         if next_slot is None:
             self.status = self.Status.FINISHED
             self.kwestion_opened_at = None
@@ -175,7 +197,32 @@ class GameSession(models.Model):
             self.kwestion_opened_at = None
             self.save(update_fields=["kwestion_opened_at"])
 
+    def _peer_slot_after_first_vote(self):
+        if self.phase not in ("reveal", "discuss") or self.round != 1:
+            return None
+        slot = self.current_slot()
+        return slot if slot and slot.uses_peer_instruction else None
+
+    def discuss(self):
+        """Peer instruction: after the first vote, talk it over."""
+        if self.phase != "reveal" or self._peer_slot_after_first_vote() is None:
+            return False
+        self.discussing = True
+        self.save(update_fields=["discussing"])
+        return True
+
+    def revote(self):
+        """Peer instruction: open the second vote."""
+        if self._peer_slot_after_first_vote() is None:
+            return False
+        self.round = 2
+        self.discussing = False
+        self.kwestion_opened_at = timezone.now()
+        self.save(update_fields=["round", "discussing", "kwestion_opened_at"])
+        return True
+
     def end(self):
+        self.discussing = False
         self.status = self.Status.FINISHED
         self.kwestion_opened_at = None
         self.ended_at = timezone.now()
@@ -366,7 +413,7 @@ class Player(models.Model):
         game = GameSession.objects.select_for_update().get(pk=self.game_session_id)
         if game.phase != "kwestion":
             return None
-        slot = game.current_slot()
+        slot = game.answer_slot()
         elapsed = game.ms_since_open()
         time_limit_ms = slot.time_limit_sec * 1000
         if elapsed > time_limit_ms + ANSWER_GRACE_MS:
@@ -377,12 +424,16 @@ class Player(models.Model):
         if choice is None:
             return None
         # Kwestions that don't reveal the answer don't score either: a jump on
-        # the leaderboard would show who got it right.
+        # the leaderboard would show who got it right. Nor does the first
+        # vote in peer instruction, which never shows the answer.
+        scored = slot.is_scored and not (
+            game.round == 1 and game.current_slot().uses_peer_instruction
+        )
         points = (
             score(
                 slot.points, choice.correctness, choice.points, time_limit_ms, elapsed
             )
-            if slot.is_scored
+            if scored
             else 0
         )
         try:
@@ -393,6 +444,7 @@ class Player(models.Model):
                     answer_choice=choice,
                     response_ms=elapsed,
                     points_awarded=points,
+                    round=game.round,
                 )
         except IntegrityError:
             return None
@@ -419,12 +471,16 @@ class Response(models.Model):
     )
     response_ms = models.PositiveIntegerField()
     points_awarded = models.IntegerField(default=0)
+    # Peer instruction asks a kwestion twice: 1 is the first vote, 2 the
+    # revote (also on a separate revote slot, which is only ever a revote).
+    round = models.PositiveSmallIntegerField(default=1)
     answered_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["player", "kwiz_kwestion"], name="one_response_per_kwestion"
+                fields=["player", "kwiz_kwestion", "round"],
+                name="one_response_per_kwestion_round",
             ),
         ]
 

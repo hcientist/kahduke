@@ -66,6 +66,7 @@ def save_kwiz(kwiz, data, user):
     kwiz.visibility = data.visibility
     kwiz.reveal_mode = data.reveal_mode
     kwiz.player_screen = data.player_screen
+    kwiz.peer_instruction = data.peer_instruction
     kwiz.save()
 
     existing = {s.pk: s for s in kwiz.slots.all()}
@@ -83,6 +84,8 @@ def save_kwiz(kwiz, data, user):
         slot.points_override = slot_data.points_override
         slot.time_limit_override_sec = slot_data.time_limit_override_sec
         slot.reveal_mode = slot_data.reveal_mode
+        slot.peer_instruction = slot_data.peer_instruction
+        slot.is_revote = slot_data.is_revote
         slot.save()
 
     # Anonymous kwestions live only in their kwiz; once unused they are garbage.

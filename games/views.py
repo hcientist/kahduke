@@ -71,6 +71,17 @@ def host_screen(request, shortcode):
     )
 
 
+def facilitator_screen(request, shortcode):
+    """The host's private screen: live counts, the right answers and the
+    controls, for a laptop or phone that isn't on the projector. It opens
+    only where the host screen does (the same browser, or the host's
+    account), so the link is safe to show on the projector."""
+    game = _live_game(shortcode)
+    if not can_host_game(request, game) or game.is_challenge:
+        raise Http404
+    return render(request, "games/facilitate.html", {"game": game})
+
+
 def join(request):
     form = JoinForm(
         request.POST or None, initial={"shortcode": request.GET.get("code", "")}
