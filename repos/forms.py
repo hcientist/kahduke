@@ -32,10 +32,20 @@ class RepoForm(forms.ModelForm):
             "path": "Blank for the whole repo.",
             "can_write": "",
         }
+        # The marks let the <github-location-picker> around them help fill
+        # them in (repos/templates/repos/list.html).
         widgets = {
             "full_name": forms.TextInput(
-                attrs={"placeholder": "hcientist/cs347-kwizzes"}
+                attrs={
+                    "placeholder": "hcientist/cs347-kwizzes",
+                    "data-github-part": "repo",
+                    "autocomplete": "off",
+                    "spellcheck": "false",
+                }
             ),
+            "branch": forms.TextInput(attrs={"data-github-part": "branch"}),
+            "path": forms.TextInput(attrs={"data-github-part": "path"}),
+            "can_write": forms.CheckboxInput(attrs={"data-github-part": "write"}),
         }
 
     def __init__(self, *args, owner=None, **kwargs):

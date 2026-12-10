@@ -20,6 +20,7 @@ urlpatterns = [
     path("games/", include("games.urls")),
     path("kwizlets/", include("kwizlets.urls")),
     path("repos/", include("repos.urls")),
+    path("github-picker/", include("github_picker.urls")),
     path("drive/", include("drive.urls")),
     path("pod/", include("solid.pod_urls")),
     path("accounts/", include("allauth.urls")),

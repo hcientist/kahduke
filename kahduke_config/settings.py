@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "games",
     "repos",
     "drive",
+    "github_picker",
 ]
 
 MIDDLEWARE = [
@@ -295,4 +296,11 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "WARNING"},
+}
+
+# The repo, branch and folder picker on the "Link a repo" form.
+GITHUB_PICKER = {
+    "TOKEN": "repos.picker.token_for",
+    "REPOS": "repos.picker.repos_for",
+    "USER_AGENT": "KahDuke",
 }

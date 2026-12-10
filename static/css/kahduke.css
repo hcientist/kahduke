@@ -1074,3 +1074,25 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 }
 .kwestion.is-revote { border-left: 6px solid var(--cs-teal); }
 .revote-note { font-weight: 700; }
+
+/* The GitHub repo picker (github_picker), in KahDuke's colors. `body`
+   outranks picker.css, which loads after this file. */
+body github-location-picker {
+  --ghp-bg: #fffdf7;
+  --ghp-border: #d9d2bf;
+  --ghp-accent: var(--jmu-purple);
+  --ghp-highlight: #e9e2f3;
+  --ghp-muted: #5c5c5c;
+}
+github-location-picker .ghp-browse,
+github-location-picker .ghp-choose,
+github-location-picker .ghp-cancel {
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--jmu-purple);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--jmu-purple);
+  font: 700 0.9rem var(--font-body);
+  cursor: pointer;
+}
+github-location-picker .ghp-choose { background: var(--jmu-purple); color: #fff; }

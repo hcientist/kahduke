@@ -1,0 +1,83 @@
+/* <github-location-picker>. Override the custom properties to theme it. */
+github-location-picker {
+  --ghp-bg: #fff;
+  --ghp-fg: inherit;
+  --ghp-muted: #666;
+  --ghp-border: #ccc;
+  --ghp-accent: #0969da;
+  --ghp-highlight: #ddf4ff;
+  --ghp-radius: 0.5rem;
+  --ghp-error: #b42318;
+  display: block;
+  position: relative;
+}
+github-location-picker .ghp-part { display: block; margin-bottom: 0.75rem; }
+github-location-picker .ghp-part input { display: block; width: 100%; }
+
+github-location-picker .ghp-listbox {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: var(--ghp-bg);
+  color: var(--ghp-fg);
+  border: 1px solid var(--ghp-border);
+  border-radius: var(--ghp-radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+}
+github-location-picker [role="option"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: calc(var(--ghp-radius) - 0.15rem);
+  cursor: pointer;
+}
+github-location-picker [role="option"]:hover,
+github-location-picker [role="option"][aria-selected="true"] { background: var(--ghp-highlight); }
+github-location-picker .ghp-name { font-weight: 700; }
+github-location-picker .ghp-tag {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.75em;
+}
+github-location-picker .ghp-tag.quiet, github-location-picker .ghp-desc { color: var(--ghp-muted); border-color: var(--ghp-border); }
+github-location-picker .ghp-desc { flex-basis: 100%; font-size: 0.85em; }
+
+github-location-picker .ghp-status { min-height: 1.25em; margin: 0 0 0.5rem; font-size: 0.9em; color: var(--ghp-muted); }
+github-location-picker .ghp-status[data-kind="error"] { color: var(--ghp-error); }
+
+github-location-picker .ghp-browse { margin-top: 0.4rem; }
+github-location-picker .ghp-browser {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ghp-border);
+  border-radius: var(--ghp-radius);
+  background: var(--ghp-bg);
+  color: var(--ghp-fg);
+}
+github-location-picker .ghp-crumbs { font-weight: 700; }
+github-location-picker .ghp-crumb,
+github-location-picker .ghp-folder {
+  border: 0;
+  background: none;
+  color: var(--ghp-accent);
+  font: inherit;
+  cursor: pointer;
+  padding: 0.1rem 0.2rem;
+}
+github-location-picker .ghp-crumb:hover, github-location-picker .ghp-folder:hover { text-decoration: underline; }
+github-location-picker .ghp-here, github-location-picker .ghp-note { margin: 0.4rem 0; color: var(--ghp-muted); font-size: 0.9em; }
+github-location-picker .ghp-folders { margin: 0.25rem 0; padding: 0; list-style: none; }
+github-location-picker .ghp-folder { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 0.35rem 0.25rem; }
+github-location-picker .ghp-count { color: var(--ghp-muted); }
+github-location-picker .ghp-empty summary, github-location-picker .ghp-files summary { cursor: pointer; color: var(--ghp-muted); font-size: 0.9em; }
+github-location-picker .ghp-files ul { margin: 0.25rem 0; font-family: ui-monospace, monospace; font-size: 0.85em; }
+github-location-picker .ghp-actions { display: flex; gap: 0.5rem; margin: 0.6rem 0 0; }
