@@ -66,6 +66,13 @@ class Kwiz(models.Model):
         default=PlayerScreen.FULL,
         help_text="How much of each kwestion players see on their phones.",
     )
+    peer_instruction = models.BooleanField(
+        default=False,
+        help_text=(
+            "Ask each kwestion twice: a first vote that shows no results, a "
+            "discussion, then a revote. Each slot can override it."
+        ),
+    )
     remixed_from = models.ForeignKey(
         "self",
         null=True,
@@ -102,6 +109,29 @@ class Kwiz(models.Model):
     def ordered_slots(self):
         return self.slots.select_related("kwestion").order_by("position")
 
+    def stops(self):
+        """The slots a live game stops at, in order. A revote slot right after
+        a peer-instruction slot is that slot's second round, not a stop of its
+        own."""
+        stops = []
+        previous = None
+        for slot in self.ordered_slots():
+            if not (slot.is_revote and previous and previous.uses_peer_instruction):
+                stops.append(slot)
+            previous = slot
+        return stops
+
+    def revote_for(self, slot):
+        """The slot asked in `slot`'s second round: the revote slot right
+        after it, or `slot` itself, asked again."""
+        following = (
+            self.ordered_slots()
+            .filter(position__gt=slot.position)
+            .prefetch_related("kwestion__choices")
+            .first()
+        )
+        return following if following and following.is_revote else slot
+
     def playability_errors(self):
         """Why this kwiz can't be hosted or published yet; empty when it can.
 
@@ -130,6 +160,7 @@ class Kwiz(models.Model):
             description=self.description,
             reveal_mode=self.reveal_mode,
             player_screen=self.player_screen,
+            peer_instruction=self.peer_instruction,
             remixed_from=self,
         )
         for slot in self.ordered_slots().prefetch_related("kwestion__choices"):
@@ -141,6 +172,8 @@ class Kwiz(models.Model):
                 points_override=slot.points_override,
                 time_limit_override_sec=slot.time_limit_override_sec,
                 reveal_mode=slot.reveal_mode,
+                peer_instruction=slot.peer_instruction,
+                is_revote=slot.is_revote,
             )
         return copy
 
@@ -218,6 +251,11 @@ class KwizKwestion(models.Model):
     reveal_mode = models.CharField(
         max_length=10, choices=RevealMode, blank=True, default=""
     )
+    # Null means "use the kwiz's peer_instruction".
+    peer_instruction = models.BooleanField(null=True, blank=True)
+    # This kwestion is the revote for the peer-instruction kwestion before
+    # it: a closely related one, asked in place of repeating that one.
+    is_revote = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["position"]
@@ -245,6 +283,16 @@ class KwizKwestion(models.Model):
     @property
     def effective_reveal_mode(self):
         return self.reveal_mode or self.kwiz.reveal_mode
+
+    @property
+    def uses_peer_instruction(self):
+        """Asked twice, with a discussion between. A revote slot is itself
+        a second round, so it is never asked twice."""
+        if self.is_revote:
+            return False
+        if self.peer_instruction is not None:
+            return self.peer_instruction
+        return self.kwiz.peer_instruction
 
     @property
     def is_scored(self):

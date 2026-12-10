@@ -544,6 +544,25 @@ body.stage .masthead { background: var(--purple-deep); }
   gap: 1rem;
   text-align: center;
 }
+.lobby-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem clamp(1.5rem, 4vw, 3.5rem);
+}
+.lobby-code { display: flex; flex-direction: column; align-items: center; }
+.join-qr { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+/* With the QR code beside them, the digits give up some width. */
+.lobby-join .shortcode .digit { width: clamp(3rem, 8.5vw, 7.5rem); font-size: clamp(2.4rem, 6.5vw, 6rem); }
+.join-qr svg {
+  display: block;
+  width: clamp(9rem, 19vw, 15rem);
+  height: auto;
+  border-radius: var(--radius-control);
+  image-rendering: pixelated;
+}
+.join-qr figcaption { font-size: var(--step--1); color: var(--cs-ice); }
 .lobby-how { margin: 0; font-size: var(--step-2); }
 .lobby-how a { color: var(--cs-ice); font-weight: 700; text-decoration: none; }
 .lobby-how a:hover { text-decoration: underline; }
@@ -796,6 +815,45 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 
 .social-sign-in { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }
 
+/* --- Google Drive ------------------------------------------------------------ */
+
+.drive-access {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 1rem 0;
+}
+.drive-access p { margin: 0.5rem 0 0; }
+.note .hint { margin: 0.5rem 0 0; color: var(--ink-muted); font-size: var(--step--1); }
+.note .hint:empty { display: none; }
+/* --- self-paced challenge ---------------------------------------------------- */
+
+.challenge-board {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+  padding: 1rem 0;
+}
+@media (max-width: 50rem) { .challenge-board { grid-template-columns: 1fr; } }
+.challenge-join { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; }
+.challenge-join .join-qr svg { width: clamp(8rem, 13vw, 12rem); }
+.shortcode.small .digit { width: clamp(2.5rem, 6vw, 5rem); font-size: clamp(2rem, 5vw, 4rem); }
+.challenge-playing { list-style: none; padding: 0; margin: 0; width: 100%; max-width: 24rem; }
+.challenge-playing li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; }
+.challenge-playing progress { flex: 0 0 45%; accent-color: var(--cs-ice); }
+.challenge-scores h2 { margin-top: 0; }
+.challenge-done { text-align: left; max-width: 36rem; }
+.challenge-done h1, .challenge-done > p { text-align: center; }
+.review { padding-left: 1.25rem; }
+.review > li { margin-bottom: 1rem; }
+.review-prompt { font-weight: 700; margin: 0 0 0.25rem; }
+.review ul { list-style: none; padding: 0; margin: 0; }
+.review li li { padding: 0.15rem 0; opacity: 0.8; }
+.review li li.right { opacity: 1; color: var(--cs-ice); font-weight: 700; }
+.review li li.mine { opacity: 1; text-decoration: underline; }
+.review-you, .review-note { font-size: var(--step--1); opacity: 0.85; margin: 0.15rem 0 0; }
 /* --- kwizlets ---------------------------------------------------------------- */
 
 .card-rows { list-style: none; padding: 0; margin: 0; }
@@ -943,14 +1001,76 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 .match-tile.matched { opacity: 0; pointer-events: none; }
 @keyframes match-miss { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .match-tile.miss { animation: none; } .match-tile { transition: none; } }
-/* --- Google Drive ------------------------------------------------------------ */
 
-.drive-access {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem 1.5rem;
-  margin: 1rem 0;
+/* Peer instruction ---------------------------------------------------------- */
+.stage-badge {
+  display: inline-block;
+  margin-left: 0.6rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--cs-ice);
+  color: var(--purple-deep);
+  font-size: var(--step--1);
+  vertical-align: middle;
 }
-.drive-access p { margin: 0.5rem 0 0; }
-.note .hint { margin: 0.5rem 0 0; color: var(--ink-muted); font-size: var(--step--1); }
-.note .hint:empty { display: none; }
+.stage-tools { display: flex; align-items: center; gap: 0.75rem; }
+.stage-foot { gap: 0.75rem; flex-wrap: wrap; }
+.tile-before { font-size: var(--step-0); font-weight: 700; opacity: 0.75; }
+.discuss-call {
+  margin: 0;
+  text-align: center;
+  font: 800 var(--step-2) / 1.2 var(--font-display);
+  color: var(--cs-ice);
+}
+.player-round { margin: 0; text-align: center; font-weight: 700; color: var(--cs-ice); }
+
+/* The facilitator's private screen: a laptop or phone, not the projector. */
+.facilitator { display: flex; flex-direction: column; gap: 0.9rem; width: min(52rem, 100%); margin: 0 auto; }
+.facilitator h1 { margin: 0; }
+.fac-status, .fac-note, .fac-next { margin: 0; color: var(--cs-ice); }
+.fac-next { font-size: var(--step--1); }
+.fac-prompt { margin: 0; font: 700 var(--step-1) / 1.3 var(--font-body); white-space: pre-line; }
+.fac-summary { margin: 0; font-weight: 700; font-size: var(--step-1); }
+.fac-shift { margin: 0; }
+.fac-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.5rem 0 0; }
+.fac-tally { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.fac-tally li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(8rem, 1fr) minmax(8rem, 1.2fr);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-tile);
+  background: rgb(255 255 255 / 0.08);
+}
+.fac-tally li.right { background: rgb(142 228 215 / 0.25); outline: 2px solid var(--cs-ice); }
+.fac-tally li.partly { background: rgb(142 228 215 / 0.12); }
+.fac-tally .shape { width: 1.5rem; height: 1.5rem; }
+.fac-tally .shape svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.fac-bars { display: grid; gap: 0.25rem; }
+.fac-bar { display: grid; grid-template-columns: auto 1fr 2.5ch; align-items: center; gap: 0.5rem; font-size: var(--step--1); }
+.fac-bar-label { color: var(--cs-ice); }
+.fac-bar-track { height: 0.75rem; border-radius: 999px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+.fac-bar-fill { display: block; height: 100%; background: var(--cs-ice); }
+.fac-bar-count { text-align: right; font-weight: 700; font-size: var(--step-0); }
+.fac-first summary { cursor: pointer; color: var(--cs-ice); }
+.fac-first .fac-tally { margin-top: 0.5rem; }
+@media (max-width: 30rem) {
+  .fac-tally li { grid-template-columns: 1.5rem 1fr; }
+  .fac-bars { grid-column: 1 / -1; }
+}
+.revote-toggle { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.kwestion.editing.is-revote { border-left: 6px solid var(--cs-teal); }
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: var(--cs-ice);
+  color: var(--purple-deep);
+  font-size: var(--step--1);
+  font-weight: 700;
+  vertical-align: middle;
+}
+.kwestion.is-revote { border-left: 6px solid var(--cs-teal); }
+.revote-note { font-weight: 700; }

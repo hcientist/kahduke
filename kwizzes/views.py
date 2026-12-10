@@ -104,7 +104,11 @@ def create(request):
 
 def detail(request, pk):
     kwiz = _viewable_kwiz(request, pk)
-    slots = kwiz.ordered_slots().prefetch_related("kwestion__choices")
+    slots = list(kwiz.ordered_slots().prefetch_related("kwestion__choices"))
+    # A revote slot after a peer-instruction one is that one's second vote.
+    stops = {s.pk for s in kwiz.stops()}
+    for slot in slots:
+        slot.asked_as_revote = slot.pk not in stops
     return render(
         request,
         "kwizzes/detail.html",

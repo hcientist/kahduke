@@ -1,5 +1,5 @@
 <li class="kwiz-row">
-  <a class="kwiz-row-title" href="{{ kwiz.get_absolute_url }}">{{ kwiz.title }}</a>
+  <a class="kwiz-row-title" href="{{ kwiz.get_absolute_url }}">{{ kwiz.title }}</a>{% if kwiz.peer_instruction %} <span class="badge">Peer instruction</span>{% endif %}
   <span class="kwiz-row-meta">
     {{ kwiz.kwestion_count }} kwestion{{ kwiz.kwestion_count|pluralize }}{% if kwiz.owner %}, by {{ kwiz.owner }}{% endif %}{% if kwiz.remixed_from %}, remixed from <a href="{{ kwiz.remixed_from.get_absolute_url }}">{{ kwiz.remixed_from }}</a>{% endif %}
   </span>

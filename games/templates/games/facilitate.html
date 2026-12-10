@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Facilitating {{ game.shortcode }} · {{ game.kwiz }} · KahDuke{% endblock %}
+{% block body_class %}stage facilitating{% endblock %}
+{% block masthead %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block main_class %}stage-main{% endblock %}
+
+{% block content %}
+<div id="game" data-role="facilitator" data-mode="{{ game.mode }}" data-shortcode="{{ game.shortcode }}" data-host-url="{% url 'games:host' game.shortcode %}" data-done-url="{% url 'kwizzes:dashboard' %}">
+  <p class="stage-wait">Connecting…</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/game.js' %}" defer></script>
+{% endblock %}

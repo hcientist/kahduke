@@ -108,6 +108,31 @@ class ParseTests(TestCase):
         with self.assertRaises(markdown.MarkdownError):
             markdown.parse("---\nplayers: everything\n---\n# T\n## Q\n- [x] a\n")
 
+    def test_peer_instruction(self):
+        text = (
+            "---\npeer: on\n---\n# T\n"
+            "## Q1\n- [x] a\n- [ ] b\n"
+            "## Q1, rephrased\n{revote}\n- [x] a\n- [ ] b\n"
+            "## Q2\n{peer=off points=500}\n- [x] a\n"
+        )
+        data = markdown.parse(text)
+        self.assertTrue(data.peer_instruction)
+        self.assertEqual(
+            [(s.peer_instruction, s.is_revote) for s in data.slots],
+            [(None, False), (None, True), (False, False)],
+        )
+        kwiz = save_kwiz(Kwiz(), data, AnonymousUser())
+        self.assertEqual(len(kwiz.stops()), 2)
+        rendered = markdown.render(kwiz)
+        self.assertIn("peer: on\n", rendered)
+        self.assertIn("{revote}\n", rendered)
+        self.assertIn("{points=500 peer=off}\n", rendered)
+        self.assertEqual(markdown.parse(rendered), data)
+        self.assertFalse(markdown.parse("# T\n## Q\n- [x] a\n").peer_instruction)
+        with self.assertRaises(markdown.MarkdownError) as ctx:
+            markdown.parse("# T\n## Q\n{peer=maybe}\n- [x] a\n")
+        self.assertIn("peer is on or off", ctx.exception.errors[0])
+
     def test_round_trip(self):
         kwiz = save_kwiz(Kwiz(), markdown.parse(SAMPLE), AnonymousUser())
         text = markdown.render(kwiz)
