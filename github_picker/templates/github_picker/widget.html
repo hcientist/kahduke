@@ -1,0 +1,5 @@
+<github-location-picker class="github-picker" endpoint="{{ widget.endpoint }}">
+  {% for sub in widget.subwidgets %}
+  <label class="ghp-part">{{ sub.label }}{% include sub.template_name with widget=sub %}</label>
+  {% endfor %}
+</github-location-picker>

@@ -1,6 +1,10 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}GitHub repos · KahDuke{% endblock %}
+
+{% block head %}<link rel="stylesheet" href="{% static 'github_picker/picker.css' %}">{% endblock %}
+{% block scripts %}<script src="{% static 'github_picker/picker.js' %}" defer></script>{% endblock %}
 
 {% block content %}
 <h1>Kwizzes from GitHub</h1>
@@ -47,6 +51,7 @@
 {% endif %}
 <form method="post" class="stack narrow-form">
   {% csrf_token %}
+  <github-location-picker class="stack" endpoint="{% url 'github_picker:repos' %}">
   {% for field in form %}
   <div>
     {% if field.name == "can_write" %}
@@ -59,6 +64,7 @@
     {% for error in field.errors %}<p class="error">{{ error }}</p>{% endfor %}
   </div>
   {% endfor %}
+  </github-location-picker>
   <button type="submit" class="button primary">Link repo</button>
 </form>
 
