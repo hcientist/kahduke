@@ -83,7 +83,7 @@
 
   function show(...nodes) {
     clearInterval(timer);
-    root.replaceChildren(...nodes);
+    root.replaceChildren(...nodes.flat().filter((n) => n != null && n !== false));
   }
 
   // --- render ----------------------------------------------------------------
@@ -609,7 +609,7 @@
 
   function bar(count, most, label) {
     return h("span", { class: "fac-bar" },
-      label ? h("span", { class: "fac-bar-label" }, label) : null,
+      h("span", { class: "fac-bar-label" }, label ?? ""),
       h("span", { class: "fac-bar-track" }, h("span", { class: "fac-bar-fill", style: { width: `${(100 * count) / most}%` } })),
       h("span", { class: "fac-bar-count" }, String(count)));
   }
