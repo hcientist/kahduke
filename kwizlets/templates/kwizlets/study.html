@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ mode_name }} · {{ kwizlet.title }} · KahDuke{% endblock %}
+
+{% block content %}
+<div class="study-head">
+  <p class="kwiz-row-meta"><a href="{{ kwizlet.get_absolute_url }}">{{ kwizlet.title }}</a></p>
+  <h1>{{ mode_name }}</h1>
+  <nav class="study-switch" aria-label="Other ways to study">
+    {% for key, name in modes.items %}
+      {% if key == mode %}<span aria-current="page">{{ name }}</span>{% elif key != "match" or cards|length >= 2 %}<a href="{% url 'kwizlets:study' kwizlet.pk key %}">{{ name }}</a>{% endif %}
+    {% endfor %}
+  </nav>
+</div>
+<div id="study" data-mode="{{ mode }}" data-kwizlet="{{ kwizlet.pk }}" aria-live="polite">
+  <noscript><p class="note">Studying needs JavaScript. The cards are listed on <a href="{{ kwizlet.get_absolute_url }}">the kwizlet's page</a>.</p></noscript>
+</div>
+{{ cards|json_script:"cards" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/kwizlet.js' %}" defer></script>
+{% endblock %}

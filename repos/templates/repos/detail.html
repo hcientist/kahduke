@@ -24,7 +24,7 @@
     <a class="kwiz-row-title" href="{{ row.url }}" target="_blank" rel="noopener">{{ row.name }}</a>
     {% if row.link %}
       <span class="kwiz-row-meta">
-        Linked to <a href="{{ row.link.kwiz.get_absolute_url }}">{{ row.link.kwiz }}</a>{% if row.changed %}, changed on GitHub since {{ row.link.synced_at|date:"M j, H:i" }}{% endif %}
+        Linked to <a href="{{ row.link.document.get_absolute_url }}">{{ row.link.document }}</a>{% if row.changed %}, changed on GitHub since {{ row.link.synced_at|date:"M j, H:i" }}{% endif %}
       </span>
       {% if row.changed %}
       <form method="post" action="{% url 'repos:pull' row.link.pk %}" class="inline">
@@ -35,7 +35,7 @@
       <form method="post" action="{% url 'repos:import' repo.pk %}" class="inline">
         {% csrf_token %}
         <input type="hidden" name="file_path" value="{{ row.path }}">
-        <button type="submit" class="button small">Import as a kwiz</button>
+        <button type="submit" class="button small">Import</button>
       </form>
     {% endif %}
   </li>
@@ -48,20 +48,20 @@
 {% if missing %}
 <div class="note warn">
   <p>These linked files aren't on GitHub any more:</p>
-  <ul>{% for link in missing %}<li>{{ link.file_path }}, linked to <a href="{{ link.kwiz.get_absolute_url }}">{{ link.kwiz }}</a></li>{% endfor %}</ul>
+  <ul>{% for link in missing %}<li>{{ link.file_path }}, linked to <a href="{{ link.document.get_absolute_url }}">{{ link.document }}</a></li>{% endfor %}</ul>
 </div>
 {% endif %}
 
 {% if repo.can_write %}
-<h2>Commit a kwiz to this repo</h2>
-{% if push_form.fields.kwiz.queryset.exists %}
+<h2>Commit a kwiz or kwizlet to this repo</h2>
+{% if push_form.fields.kwiz.choices %}
 <form method="post" action="{% url 'repos:push_new' repo.pk %}" class="stack narrow-form">
   {% csrf_token %}
   {{ push_form.as_div }}
   <button type="submit" class="button primary">Commit to {{ repo.path|default:"the repo root" }}</button>
 </form>
 {% else %}
-<p class="empty">All your kwizzes are already linked to a file.</p>
+<p class="empty">All your kwizzes and kwizlets are already linked to a file.</p>
 {% endif %}
 {% endif %}
 

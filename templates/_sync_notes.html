@@ -1,0 +1,43 @@
+{# Where a kwiz or kwizlet (`doc`) is kept outside KahDuke, with sync buttons. #}
+{% if can_edit and doc.repo_file %}{% with link=doc.repo_file %}
+<div class="note">
+  <p>Kept on GitHub as <a href="{{ link.html_url }}" target="_blank" rel="noopener">{{ link.repo.full_name }}/{{ link.file_path }}</a>{% if link.synced_at %}, last synced {{ link.synced_at|date:"M j, H:i" }}{% endif %}. Edits made here stay here until you commit them.</p>
+  {% if link.repo.owner_id == user.pk %}
+  <div class="actions">
+    <form method="post" action="{% url 'repos:pull' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Pull from GitHub</button></form>
+    {% if link.repo.can_write %}
+    <form method="post" action="{% url 'repos:push' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Commit to GitHub</button></form>
+    {% endif %}
+    <form method="post" action="{% url 'repos:unlink' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small quiet">Unlink</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endwith %}{% endif %}
+
+{% if can_edit and doc.drive_file %}{% with link=doc.drive_file %}
+<div class="note">
+  <p>Kept in Google Drive as <a href="{{ link.web_url }}" target="_blank" rel="noopener">{{ link.name }}</a>{% if link.synced_at %}, last synced {{ link.synced_at|date:"M j, H:i" }}{% endif %}. Edits made here stay here until you save them to Drive.</p>
+  {% if link.owner_id == user.pk %}
+  <div class="actions">
+    <form method="post" action="{% url 'drive:pull' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Pull from Drive</button></form>
+    {% if not link.is_google_doc %}
+    <form method="post" action="{% url 'drive:push' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Save to Drive</button></form>
+    {% endif %}
+    <form method="post" action="{% url 'drive:unlink' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small quiet">Unlink</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endwith %}{% endif %}
+
+{% if can_edit and doc.pod_file %}{% with link=doc.pod_file %}
+<div class="note">
+  <p>Kept in your Solid pod as <a href="{{ link.url }}" target="_blank" rel="noopener">{{ link.name }}</a>{% if link.synced_at %}, last synced {{ link.synced_at|date:"M j, H:i" }}{% endif %}. Edits made here stay here until you save them to your pod.</p>
+  {% if link.owner_id == user.pk %}
+  <div class="actions">
+    <form method="post" action="{% url 'pod:pull' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Pull from pod</button></form>
+    <form method="post" action="{% url 'pod:push' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small">Save to pod</button></form>
+    <form method="post" action="{% url 'pod:unlink' link.pk %}" class="inline">{% csrf_token %}<button type="submit" class="button small quiet">Unlink</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endwith %}{% endif %}

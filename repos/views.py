@@ -4,6 +4,7 @@ import secrets
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import (
     Http404,
     HttpResponse,
@@ -15,6 +16,7 @@ from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from kwizlets.models import Kwizlet
 from kwizzes.markdown import MarkdownError
 from kwizzes.models import Kwiz
 
@@ -32,17 +34,17 @@ def _repo(request, pk):
 
 def _link(request, pk):
     return get_object_or_404(
-        LinkedFile.objects.select_related("repo", "kwiz"),
+        LinkedFile.objects.select_related("repo", "kwiz", "kwizlet"),
+        Q(kwiz__owner=request.user) | Q(kwizlet__owner=request.user),
         pk=pk,
         repo__owner=request.user,
-        kwiz__owner=request.user,
     )
 
 
 def _report(request, error, file_path=""):
     where = f"{file_path}: " if file_path else ""
     if isinstance(error, MarkdownError):
-        messages.error(request, f"{where}that file isn't a valid kwiz.")
+        messages.error(request, f"{where}that file isn't a valid kwiz or kwizlet.")
         for problem in error.errors[:8]:
             messages.error(request, problem)
     else:
@@ -51,6 +53,10 @@ def _report(request, error, file_path=""):
 
 def _unlinked_kwizzes(user):
     return Kwiz.objects.filter(owner=user, repo_file__isnull=True)
+
+
+def _unlinked_kwizlets(user):
+    return Kwizlet.objects.filter(owner=user, repo_file__isnull=True)
 
 
 @login_required
@@ -84,7 +90,9 @@ def repo_list(request):
 @login_required
 def detail(request, pk):
     repo = _repo(request, pk)
-    links = {link.file_path: link for link in repo.files.select_related("kwiz")}
+    links = {
+        link.file_path: link for link in repo.files.select_related("kwiz", "kwizlet")
+    }
     files, error = [], ""
     try:
         files = sync.list_files(repo)
@@ -110,7 +118,10 @@ def detail(request, pk):
             "rows": rows,
             "missing": missing,
             "error": error,
-            "push_form": PushNewForm(kwizzes=_unlinked_kwizzes(request.user)),
+            "push_form": PushNewForm(
+                kwizzes=_unlinked_kwizzes(request.user),
+                kwizlets=_unlinked_kwizlets(request.user),
+            ),
         },
     )
 
@@ -140,11 +151,17 @@ def import_file(request, pk):
 @require_POST
 def push_new(request, pk):
     repo = _repo(request, pk)
-    form = PushNewForm(request.POST, kwizzes=_unlinked_kwizzes(request.user))
+    form = PushNewForm(
+        request.POST,
+        kwizzes=_unlinked_kwizzes(request.user),
+        kwizlets=_unlinked_kwizlets(request.user),
+    )
     if not repo.can_write:
         messages.error(request, "This repo is linked read-only.")
     elif not form.is_valid():
-        messages.error(request, "Pick one of your kwizzes that isn't linked yet.")
+        messages.error(
+            request, "Pick one of your kwizzes or kwizlets that isn't linked yet."
+        )
     else:
         kwiz = form.cleaned_data["kwiz"]
         try:
@@ -174,8 +191,10 @@ def pull(request, pk):
     except (github.GitHubError, MarkdownError) as e:
         _report(request, e, link.file_path)
     else:
-        messages.success(request, f"Updated “{link.kwiz.title}” from {link.file_path}.")
-    return redirect(link.kwiz)
+        messages.success(
+            request, f"Updated “{link.document.title}” from {link.file_path}."
+        )
+    return redirect(link.document)
 
 
 @login_required
@@ -187,8 +206,10 @@ def push(request, pk):
     except github.GitHubError as e:
         _report(request, e, link.file_path)
     else:
-        messages.success(request, f"Committed “{link.kwiz.title}” to {link.file_path}.")
-    return redirect(link.kwiz)
+        messages.success(
+            request, f"Committed “{link.document.title}” to {link.file_path}."
+        )
+    return redirect(link.document)
 
 
 @login_required
@@ -196,8 +217,8 @@ def push(request, pk):
 def unlink(request, pk):
     link = _link(request, pk)
     link.delete()
-    messages.success(request, f"“{link.kwiz.title}” is no longer linked to GitHub.")
-    return redirect(link.kwiz)
+    messages.success(request, f"“{link.document.title}” is no longer linked to GitHub.")
+    return redirect(link.document)
 
 
 # --- The GitHub App: install, sign in, webhook ---------------------------

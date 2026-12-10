@@ -1,0 +1,10 @@
+<li class="card-row" data-card-row>
+  {{ row.id }}
+  <span class="card-number" aria-hidden="true"></span>
+  <div class="card-fields">
+    <label>Term {{ row.term }}</label>
+    <label>Definition {{ row.definition }}</label>
+  </div>
+  <label class="card-delete">{{ row.DELETE }} Remove</label>
+  {% if row.errors %}<div class="errorlist-wrap">{{ row.non_field_errors }}{{ row.term.errors }}{{ row.definition.errors }}</div>{% endif %}
+</li>

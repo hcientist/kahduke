@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Kwizlets · KahDuke{% endblock %}
+
+{% block content %}
+<div class="kwiz-head">
+  <h1>Kwizlets</h1>
+  <p class="actions"><a class="button primary" href="{% url 'kwizlets:create' %}" data-testid="new-kwizlet">Make a kwizlet</a></p>
+</div>
+<p class="lede">Decks of flash cards to study on your own: flip through them, take a test, or race to match every term with its definition.</p>
+
+<h2>Yours</h2>
+{% if mine %}
+  <ul class="kwiz-list">
+    {% for kwizlet in mine %}{% include "kwizlets/_row.html" with show_visibility=True %}{% endfor %}
+  </ul>
+{% else %}
+  <p class="empty">You haven't made a kwizlet yet. <a href="{% url 'kwizlets:create' %}">Make one</a>; pasting two columns from a spreadsheet works.</p>
+{% endif %}
+
+<h2>Public kwizlets</h2>
+<form method="get" class="search" role="search">
+  <label for="q" class="visually-hidden">Search public kwizlets</label>
+  <input type="search" id="q" name="q" value="{{ q }}" placeholder="Search titles and descriptions">
+  <button type="submit" class="button quiet">Search</button>
+</form>
+{% if public %}
+  <ul class="kwiz-list">
+    {% for kwizlet in public %}{% include "kwizlets/_row.html" %}{% endfor %}
+  </ul>
+{% elif q %}
+  <p class="empty">Nothing matches “{{ q }}”.</p>
+{% else %}
+  <p class="empty">No public kwizlets yet.</p>
+{% endif %}
+{% endblock %}
