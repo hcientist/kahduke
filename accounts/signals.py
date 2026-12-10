@@ -2,15 +2,22 @@ from django.contrib.auth.signals import user_logged_in
 from django.dispatch import receiver
 
 from games.models import GameSession, Player
-from kwizzes.access import HOST_TOKENS, KWIZ_TOKENS, PLAYER_TOKENS, session_tokens
+from kwizlets.models import Kwizlet
+from kwizzes.access import (
+    HOST_TOKENS,
+    KWIZ_TOKENS,
+    KWIZLET_TOKENS,
+    PLAYER_TOKENS,
+    session_tokens,
+)
 from kwizzes.models import Kwestion, Kwiz
 
 
 @receiver(user_logged_in)
 def claim_anonymous_work(sender, request, user, **kwargs):
     """Give a user who just signed in (or signed up) everything they made
-    anonymously in this browser: kwizzes and their kwestions, hosted games,
-    and games they played."""
+    anonymously in this browser: kwizzes and their kwestions, kwizlets,
+    hosted games, and games they played."""
     session = request.session
 
     kwizzes = Kwiz.objects.filter(
@@ -25,3 +32,7 @@ def claim_anonymous_work(sender, request, user, **kwargs):
     Player.objects.filter(
         user=None, session_token__in=session_tokens(session, PLAYER_TOKENS)
     ).update(user=user)
+
+    Kwizlet.objects.filter(
+        owner=None, edit_token__in=session_tokens(session, KWIZLET_TOKENS)
+    ).update(owner=user)

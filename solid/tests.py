@@ -304,6 +304,32 @@ class PodTests(TestCase):
         self.client.post(reverse("pod:push", args=[link.pk]))
         self.assertIn("# Sorting, edited", self.files[url][0])
 
+    def test_kwizlets_import_pull_push_and_save_new(self):
+        from kwizlets.models import Kwizlet
+        from kwizlets.tests import KWIZLET_MD
+
+        url = "https://pod.example/ada/kahduke/cells.md"
+        self.files[url] = [KWIZLET_MD, '"c1"']
+        self.client.post(reverse("pod:import"), {"url": url})
+        link = PodFile.objects.get()
+        self.assertEqual(link.kwizlet.title, "Cell parts")
+        self.files[url] = [KWIZLET_MD.replace("Ribosome", "Ribosomes"), '"c2"']
+        self.client.post(reverse("pod:pull", args=[link.pk]))
+        self.assertTrue(link.kwizlet.cards.filter(term="Ribosomes").exists())
+        self.client.post(reverse("pod:push", args=[link.pk]))
+        self.assertIn("- Ribosomes - Builds proteins", self.files[url][0])
+
+        deck = Kwizlet.objects.create(owner=self.user, title="Flags")
+        self.client.post(reverse("pod:push_new"), {"kwiz": f"kwizlet:{deck.pk}"})
+        self.assertEqual(deck.pod_file.url, "https://pod.example/ada/kahduke/flags.md")
+
+    def test_someone_elses_kwizlet_cannot_be_saved(self):
+        from kwizlets.models import Kwizlet
+
+        deck = Kwizlet.objects.create(title="Not mine")
+        self.client.post(reverse("pod:push_new"), {"kwiz": f"kwizlet:{deck.pk}"})
+        self.assertFalse(PodFile.objects.exists())
+
     def test_push_refuses_to_overwrite_newer_changes(self):
         url = "https://pod.example/ada/kahduke/sorting.md"
         self.client.post(reverse("pod:import"), {"url": url})

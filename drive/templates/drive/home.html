@@ -62,7 +62,7 @@
     <a class="kwiz-row-title" href="{{ row.meta.webViewLink }}" target="_blank" rel="noopener">{{ row.meta.name }}</a>
     <span class="kwiz-row-meta">
       {% if row.meta.mimeType == "application/vnd.google-apps.document" %}Google Doc{% else %}Markdown{% endif %}
-      {% if row.link %}, linked to <a href="{{ row.link.kwiz.get_absolute_url }}">{{ row.link.kwiz }}</a>{% if row.changed %}, changed in Drive since {{ row.link.synced_at|date:"M j, H:i" }}{% endif %}{% endif %}
+      {% if row.link %}, linked to <a href="{{ row.link.document.get_absolute_url }}">{{ row.link.document }}</a>{% if row.changed %}, changed in Drive since {{ row.link.synced_at|date:"M j, H:i" }}{% endif %}{% endif %}
     </span>
     {% if row.link %}
       {% if row.changed %}
@@ -74,7 +74,7 @@
       <form method="post" action="{% url 'drive:import' %}" class="inline">
         {% csrf_token %}
         <input type="hidden" name="file_id" value="{{ row.meta.id }}">
-        <button type="submit" class="button small">Import as a kwiz</button>
+        <button type="submit" class="button small">Import</button>
       </form>
     {% endif %}
   </li>
@@ -85,15 +85,15 @@
 {% endif %}
 
 {% if account.can_write %}
-<h2>Save a kwiz to Drive</h2>
-{% if push_form.fields.kwiz.queryset.exists %}
+<h2>Save a kwiz or kwizlet to Drive</h2>
+{% if push_form.fields.kwiz.choices %}
 <form method="post" action="{% url 'drive:push_new' %}" class="stack narrow-form">
   {% csrf_token %}
   {{ push_form.as_div }}
   <button type="submit" class="button primary">Save to My Drive</button>
 </form>
 {% else %}
-<p class="empty">All your kwizzes are already linked to a file.</p>
+<p class="empty">All your kwizzes and kwizlets are already linked to a file.</p>
 {% endif %}
 {% endif %}
 {% endif %}

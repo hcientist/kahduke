@@ -18,6 +18,7 @@ urlpatterns = [
     path("play/", game_views.join, name="join"),
     path("kwizzes/", include("kwizzes.urls")),
     path("games/", include("games.urls")),
+    path("kwizlets/", include("kwizlets.urls")),
     path("repos/", include("repos.urls")),
     path("drive/", include("drive.urls")),
     path("pod/", include("solid.pod_urls")),

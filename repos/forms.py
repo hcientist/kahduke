@@ -2,6 +2,8 @@ import re
 
 from django import forms
 
+from kwizlets.documents import DocumentField
+
 from . import github
 from .models import REPO_NAME, Repo, clean_path
 
@@ -93,16 +95,16 @@ class RepoForm(forms.ModelForm):
 
 
 class PushNewForm(forms.Form):
-    kwiz = forms.ModelChoiceField(queryset=None, label="Kwiz")
+    kwiz = DocumentField()
     file_name = forms.CharField(
         required=False,
         label="File name",
-        help_text="Blank to name it after the kwiz's title.",
+        help_text="Blank to name it after the title.",
     )
 
-    def __init__(self, *args, kwizzes=None, **kwargs):
+    def __init__(self, *args, kwizzes=None, kwizlets=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["kwiz"].queryset = kwizzes
+        self.fields["kwiz"].offer(kwizzes, kwizlets)
 
     def clean_file_name(self):
         try:

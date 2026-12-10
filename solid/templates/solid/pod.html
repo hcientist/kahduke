@@ -35,7 +35,7 @@
   <li class="kwiz-row">
     <a class="kwiz-row-title" href="{{ row.url }}" target="_blank" rel="noopener">{{ row.name }}</a>
     {% if row.link %}
-      <span class="kwiz-row-meta">Linked to <a href="{{ row.link.kwiz.get_absolute_url }}">{{ row.link.kwiz }}</a></span>
+      <span class="kwiz-row-meta">Linked to <a href="{{ row.link.document.get_absolute_url }}">{{ row.link.document }}</a></span>
       <form method="post" action="{% url 'pod:pull' row.link.pk %}" class="inline">
         {% csrf_token %}<button type="submit" class="button small">Pull changes</button>
       </form>
@@ -43,25 +43,25 @@
       <form method="post" action="{% url 'pod:import' %}" class="inline">
         {% csrf_token %}
         <input type="hidden" name="url" value="{{ row.url }}">
-        <button type="submit" class="button small">Import as a kwiz</button>
+        <button type="submit" class="button small">Import</button>
       </form>
     {% endif %}
   </li>
   {% endfor %}
 </ul>
 {% elif not error %}
-<p class="empty">No <code>.md</code> files in {{ account.folder }} yet. Save a kwiz below, or put Markdown files there with any Solid app.</p>
+<p class="empty">No <code>.md</code> files in {{ account.folder }} yet. Save a kwiz or kwizlet below, or put Markdown files there with any Solid app.</p>
 {% endif %}
 
-<h2>Save a kwiz to your pod</h2>
-{% if push_form.fields.kwiz.queryset.exists %}
+<h2>Save a kwiz or kwizlet to your pod</h2>
+{% if push_form.fields.kwiz.choices %}
 <form method="post" action="{% url 'pod:push_new' %}" class="stack narrow-form">
   {% csrf_token %}
   {{ push_form.as_div }}
   <button type="submit" class="button primary">Save to my pod</button>
 </form>
 {% else %}
-<p class="empty">All your kwizzes are already in your pod.</p>
+<p class="empty">All your kwizzes and kwizlets are already in your pod.</p>
 {% endif %}
 {% endif %}
 {% endblock %}

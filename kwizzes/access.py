@@ -62,3 +62,17 @@ def player_for(request_or_scope, game):
     )
     tokens = session_tokens(session, PLAYER_TOKENS)
     return game.players.filter(session_token__in=tokens).first()
+
+
+KWIZLET_TOKENS = "kwizlet_edit_tokens"
+
+
+def can_edit_kwizlet(request, kwizlet):
+    user = request.user
+    if user.is_authenticated and kwizlet.owner_id == user.pk:
+        return True
+    return kwizlet.edit_token in session_tokens(request.session, KWIZLET_TOKENS)
+
+
+def can_view_kwizlet(request, kwizlet):
+    return kwizlet.is_public or can_edit_kwizlet(request, kwizlet)

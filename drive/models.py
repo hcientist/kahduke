@@ -72,10 +72,22 @@ class DriveAccount(models.Model):
 
 
 class DriveFile(models.Model):
-    """Which Drive file a kwiz came from (or was saved to)."""
+    """Which Drive file a kwiz or kwizlet came from (or was saved to)."""
 
+    # Exactly one of these is set.
     kwiz = models.OneToOneField(
-        "kwizzes.Kwiz", on_delete=models.CASCADE, related_name="drive_file"
+        "kwizzes.Kwiz",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="drive_file",
+    )
+    kwizlet = models.OneToOneField(
+        "kwizlets.Kwizlet",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="drive_file",
     )
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="drive_files"
@@ -93,11 +105,21 @@ class DriveFile(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["owner", "file_id"], name="one_kwiz_per_drive_file"
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kwiz__isnull=False, kwizlet__isnull=True)
+                | models.Q(kwiz__isnull=True, kwizlet__isnull=False),
+                name="drive_file_has_kwiz_or_kwizlet",
+            ),
         ]
 
     def __str__(self):
-        return f"{self.kwiz} ↔ Drive:{self.name}"
+        return f"{self.document} ↔ Drive:{self.name}"
+
+    @property
+    def document(self):
+        """The linked kwiz or kwizlet."""
+        return self.kwiz or self.kwizlet
 
     @property
     def is_google_doc(self):

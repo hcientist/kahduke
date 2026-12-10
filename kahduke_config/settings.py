@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "solid",
     "accounts",
     "kwizzes",
+    "kwizlets",
     "games",
     "repos",
     "drive",

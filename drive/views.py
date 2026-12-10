@@ -4,12 +4,15 @@ from allauth.socialaccount.models import SocialAccount
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from kwizlets.documents import DocumentField
+from kwizlets.models import Kwizlet
 from kwizzes.markdown import MarkdownError
 from kwizzes.models import Kwiz
 
@@ -20,17 +23,17 @@ OAUTH_STATE = "google_drive_oauth_state"
 
 
 class PushNewForm(forms.Form):
-    kwiz = forms.ModelChoiceField(queryset=Kwiz.objects.none(), label="Kwiz")
+    kwiz = DocumentField()
     file_name = forms.CharField(
         required=False,
         max_length=200,
         label="File name",
-        help_text="Leave blank to name it after the kwiz.",
+        help_text="Leave blank to name it after the title.",
     )
 
-    def __init__(self, *args, kwizzes, **kwargs):
+    def __init__(self, *args, kwizzes, kwizlets=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["kwiz"].queryset = kwizzes
+        self.fields["kwiz"].offer(kwizzes, kwizlets)
 
 
 def _enabled():
@@ -47,10 +50,10 @@ def _account(request):
 
 def _link(request, pk):
     return get_object_or_404(
-        DriveFile.objects.select_related("kwiz"),
+        DriveFile.objects.select_related("kwiz", "kwizlet"),
+        Q(kwiz__owner=request.user) | Q(kwizlet__owner=request.user),
         pk=pk,
         owner=request.user,
-        kwiz__owner=request.user,
     )
 
 
@@ -58,10 +61,14 @@ def _unlinked_kwizzes(user):
     return Kwiz.objects.filter(owner=user, drive_file__isnull=True)
 
 
+def _unlinked_kwizlets(user):
+    return Kwizlet.objects.filter(owner=user, drive_file__isnull=True)
+
+
 def _report(request, error, name=""):
     where = f"{name}: " if name else ""
     if isinstance(error, MarkdownError):
-        messages.error(request, f"{where}that file isn't a valid kwiz.")
+        messages.error(request, f"{where}that file isn't a valid kwiz or kwizlet.")
         for problem in error.errors[:8]:
             messages.error(request, problem)
     else:
@@ -72,7 +79,9 @@ def _report(request, error, name=""):
 def home(request):
     _enabled()
     account = DriveAccount.objects.filter(user=request.user).first()
-    links = {f.file_id: f for f in request.user.drive_files.select_related("kwiz")}
+    links = {
+        f.file_id: f for f in request.user.drive_files.select_related("kwiz", "kwizlet")
+    }
     files, error = [], ""
     if account:
         try:
@@ -98,7 +107,10 @@ def home(request):
             "rows": rows,
             "error": error,
             "picker": google.picker_enabled() and account and account.can_pick_files,
-            "push_form": PushNewForm(kwizzes=_unlinked_kwizzes(request.user)),
+            "push_form": PushNewForm(
+                kwizzes=_unlinked_kwizzes(request.user),
+                kwizlets=_unlinked_kwizlets(request.user),
+            ),
         },
     )
 
@@ -196,7 +208,7 @@ def import_files(request):
     imported = []
     for file_id in file_ids:
         if file_id in taken:
-            messages.info(request, "One of those files is already a kwiz here.")
+            messages.info(request, "One of those files is already in KahDuke.")
             continue
         try:
             imported.append(sync.import_file(account, file_id))
@@ -218,9 +230,15 @@ def push_new(request):
     account = _account(request)
     if account is None:
         return redirect("drive:home")
-    form = PushNewForm(request.POST, kwizzes=_unlinked_kwizzes(request.user))
+    form = PushNewForm(
+        request.POST,
+        kwizzes=_unlinked_kwizzes(request.user),
+        kwizlets=_unlinked_kwizlets(request.user),
+    )
     if not form.is_valid():
-        messages.error(request, "Pick one of your kwizzes that isn't in Drive yet.")
+        messages.error(
+            request, "Pick one of your kwizzes or kwizlets that isn't in Drive yet."
+        )
         return redirect("drive:home")
     kwiz = form.cleaned_data["kwiz"]
     try:
@@ -244,8 +262,10 @@ def pull(request, pk):
         except (google.DriveError, MarkdownError) as e:
             _report(request, e, link.name)
         else:
-            messages.success(request, f"Updated “{link.kwiz.title}” from {link.name}.")
-    return redirect(link.kwiz)
+            messages.success(
+                request, f"Updated “{link.document.title}” from {link.name}."
+            )
+    return redirect(link.document)
 
 
 @login_required
@@ -260,8 +280,8 @@ def push(request, pk):
         except google.DriveError as e:
             _report(request, e, link.name)
         else:
-            messages.success(request, f"Saved “{link.kwiz.title}” to {link.name}.")
-    return redirect(link.kwiz)
+            messages.success(request, f"Saved “{link.document.title}” to {link.name}.")
+    return redirect(link.document)
 
 
 @login_required
@@ -270,9 +290,10 @@ def unlink(request, pk):
     link = _link(request, pk)
     link.delete()
     messages.success(
-        request, f"“{link.kwiz.title}” is no longer linked to Drive. The file stays."
+        request,
+        f"“{link.document.title}” is no longer linked to Drive. The file stays.",
     )
-    return redirect(link.kwiz)
+    return redirect(link.document)
 
 
 @login_required
