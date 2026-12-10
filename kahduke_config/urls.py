@@ -19,6 +19,7 @@ urlpatterns = [
     path("kwizzes/", include("kwizzes.urls")),
     path("games/", include("games.urls")),
     path("repos/", include("repos.urls")),
+    path("drive/", include("drive.urls")),
     path("pod/", include("solid.pod_urls")),
     path("accounts/", include("allauth.urls")),
     path("api/", api.urls),
