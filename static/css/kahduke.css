@@ -1075,8 +1075,9 @@ pre.mono { white-space: pre-wrap; overflow-x: auto; }
 .kwestion.is-revote { border-left: 6px solid var(--cs-teal); }
 .revote-note { font-weight: 700; }
 
-/* The GitHub repo picker (github_picker), in KahDuke's colors. */
-github-location-picker {
+/* The GitHub repo picker (github_picker), in KahDuke's colors. `body`
+   outranks picker.css, which loads after this file. */
+body github-location-picker {
   --ghp-bg: #fffdf7;
   --ghp-border: #d9d2bf;
   --ghp-accent: var(--jmu-purple);

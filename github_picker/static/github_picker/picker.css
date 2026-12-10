@@ -78,5 +78,6 @@ github-location-picker .ghp-here, github-location-picker .ghp-note { margin: 0.4
 github-location-picker .ghp-folders { margin: 0.25rem 0; padding: 0; list-style: none; }
 github-location-picker .ghp-folder { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 0.35rem 0.25rem; }
 github-location-picker .ghp-count { color: var(--ghp-muted); }
+github-location-picker .ghp-empty summary, github-location-picker .ghp-files summary { cursor: pointer; color: var(--ghp-muted); font-size: 0.9em; }
 github-location-picker .ghp-files ul { margin: 0.25rem 0; font-family: ui-monospace, monospace; font-size: 0.85em; }
 github-location-picker .ghp-actions { display: flex; gap: 0.5rem; margin: 0.6rem 0 0; }

@@ -345,14 +345,21 @@
         crumbs.push(" / ", h("button", { type: "button", class: "ghp-crumb", onclick: () => this.showFolder(target) }, part));
       }
       const count = byPath.get(path) ?? 0;
+      const folderButton = (f) => h("li", {},
+        h("button", { type: "button", class: "ghp-folder", onclick: () => this.showFolder(f.path) },
+          h("span", {}, `${f.path.slice(prefix.length)}/`),
+          h("span", { class: "ghp-count" }, f.count ? `${f.count} file${f.count === 1 ? "" : "s"}` : "none")));
+      // Folders with matching files first; the rest tucked away.
+      const full = children.filter((f) => f.count);
+      const empty = children.filter((f) => !f.count);
       const heading = h("p", { class: "ghp-here" }, `${count} matching file${count === 1 ? "" : "s"} in here${children.length ? ", counting subfolders" : ""}.`);
-      this.browser.replaceChildren(
+      const parts = [
         h("nav", { class: "ghp-crumbs", "aria-label": "Folder path" }, crumbs),
         heading,
-        children.length ? h("ul", { class: "ghp-folders" }, children.map((f) => h("li", {},
-          h("button", { type: "button", class: "ghp-folder", onclick: () => this.showFolder(f.path) },
-            h("span", {}, `${f.path.slice(prefix.length)}/`),
-            h("span", { class: "ghp-count" }, f.count ? `${f.count} file${f.count === 1 ? "" : "s"}` : "empty"))))) : null,
+        full.length ? h("ul", { class: "ghp-folders" }, full.map(folderButton)) : null,
+        empty.length ? h("details", { class: "ghp-empty" },
+          h("summary", {}, `${empty.length} folder${empty.length === 1 ? "" : "s"} without matching files`),
+          h("ul", { class: "ghp-folders" }, empty.map(folderButton))) : null,
         files.length ? h("details", { class: "ghp-files" },
           h("summary", {}, `${files.length} file${files.length === 1 ? "" : "s"} directly in here`),
           h("ul", {}, files.slice(0, 50).map((f) => h("li", {}, f.slice(prefix.length))))) : null,
@@ -361,8 +368,9 @@
           h("button", { type: "button", class: "ghp-choose", onclick: () => this.chooseFolder(path) },
             path ? `Use ${path}/` : "Use the whole repo"),
           h("button", { type: "button", class: "ghp-cancel", onclick: () => this.toggleBrowser() }, "Close")),
-      );
-      this.browser.querySelector(".ghp-folder, .ghp-choose").focus();
+      ];
+      this.browser.replaceChildren(...parts.filter(Boolean));
+      this.browser.querySelector(":scope > .ghp-folders .ghp-folder, .ghp-choose").focus();
     }
 
     chooseFolder(path) {
