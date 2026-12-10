@@ -34,9 +34,9 @@ jobs:
       ALLOWED_HOSTS: localhost,127.0.0.1
       SECRET_KEY: a11y-scan-not-secret
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
 
       - name: Install the app
         run: uv sync --frozen
